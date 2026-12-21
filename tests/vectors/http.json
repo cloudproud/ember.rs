@@ -1,0 +1,300 @@
+{
+  "description": "HTTP mapping vectors (docs/contract.md, \"HTTP mapping\"). Each vector registers `route` (Go ServeMux pattern syntax; empty: no route) with a handler that reads the whole body and answers `response`, sends `request` through the adapter with a capture limit of `max_body_bytes` and the proxies of `trusted_proxies` (CIDR) trusted, from `request.remote_addr` (default 192.0.2.1:1234), and expects `event` (protojson; the timestamp is checked separately), credential masking included. Answers of the router itself (404, 405) carry its default body.",
+  "vectors": [
+    {
+      "name": "matched route: path parameter, query order, truncated JSON body, response",
+      "route": "POST /api/items/{id}",
+      "max_body_bytes": 8,
+      "request": {
+        "method": "POST",
+        "target": "http://shop.test/api/items/%ff7?b=2&a=1",
+        "headers": [["X-Request-Id", "req-1"], ["Content-Type", "application/json"]],
+        "body": "0123456789abc"
+      },
+      "response": {"status": 201, "body": "done"},
+      "event": {
+        "id": "req-1",
+        "source": "http",
+        "client_address": "192.0.2.1",
+        "operation": "POST /api/items/{id}",
+        "parts": [
+          {"name": "path", "encoding": "ENCODING_PAIRS", "pairs": [{"key": "id", "value": "\ufffd7"}]},
+          {"name": "query", "encoding": "ENCODING_PAIRS", "pairs": [{"key": "b", "value": "2"}, {"key": "a", "value": "1"}]},
+          {"name": "header", "source_wide": true, "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "content-type", "value": "application/json"},
+            {"key": "host", "value": "shop.test"},
+            {"key": "x-request-id", "value": "req-1"}
+          ]},
+          {"name": "body", "encoding": "ENCODING_JSON", "data": "MDEyMzQ1Njc=", "truncated": true, "size": "13"},
+          {"name": "response", "origin": "ORIGIN_SERVICE", "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "status", "value": "201"},
+            {"key": "size", "value": "4"}
+          ]}
+        ]
+      }
+    },
+    {
+      "name": "no route matched: raw path as operation, unmatched",
+      "route": "",
+      "max_body_bytes": 64,
+      "request": {"method": "GET", "target": "http://shop.test/.env", "headers": [["X-Request-Id", "req-2"]]},
+      "event": {
+        "id": "req-2",
+        "source": "http",
+        "client_address": "192.0.2.1",
+        "operation": "GET /.env",
+        "unmatched": true,
+        "parts": [
+          {"name": "path", "encoding": "ENCODING_PAIRS"},
+          {"name": "query", "encoding": "ENCODING_PAIRS"},
+          {"name": "header", "source_wide": true, "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "host", "value": "shop.test"},
+            {"key": "x-request-id", "value": "req-2"}
+          ]},
+          {"name": "body"},
+          {"name": "response", "origin": "ORIGIN_SERVICE", "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "status", "value": "404"},
+            {"key": "size", "value": "19"}
+          ]}
+        ]
+      }
+    },
+    {
+      "name": "method not allowed: unmatched",
+      "route": "GET /api/products",
+      "max_body_bytes": 64,
+      "request": {"method": "DELETE", "target": "http://shop.test/api/products", "headers": [["X-Request-Id", "req-3"]]},
+      "event": {
+        "id": "req-3",
+        "source": "http",
+        "client_address": "192.0.2.1",
+        "operation": "DELETE /api/products",
+        "unmatched": true,
+        "parts": [
+          {"name": "path", "encoding": "ENCODING_PAIRS"},
+          {"name": "query", "encoding": "ENCODING_PAIRS"},
+          {"name": "header", "source_wide": true, "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "host", "value": "shop.test"},
+            {"key": "x-request-id", "value": "req-3"}
+          ]},
+          {"name": "body"},
+          {"name": "response", "origin": "ORIGIN_SERVICE", "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "status", "value": "405"},
+            {"key": "size", "value": "19"}
+          ]}
+        ]
+      }
+    },
+    {
+      "name": "rest wildcard, form body, trace context, default status",
+      "route": "POST /files/{dir}/{rest...}",
+      "max_body_bytes": 64,
+      "request": {
+        "method": "POST",
+        "target": "http://shop.test/files/a/b/c.txt",
+        "headers": [
+          ["X-Request-Id", "req-4"],
+          ["Content-Type", "application/x-www-form-urlencoded; charset=utf-8"],
+          ["Traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"]
+        ],
+        "body": "x=1"
+      },
+      "event": {
+        "id": "req-4",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "trace_sampled": true,
+        "source": "http",
+        "client_address": "192.0.2.1",
+        "operation": "POST /files/{dir}/{rest...}",
+        "parts": [
+          {"name": "path", "encoding": "ENCODING_PAIRS", "pairs": [{"key": "dir", "value": "a"}, {"key": "rest", "value": "b/c.txt"}]},
+          {"name": "query", "encoding": "ENCODING_PAIRS"},
+          {"name": "header", "source_wide": true, "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "content-type", "value": "application/x-www-form-urlencoded; charset=utf-8"},
+            {"key": "host", "value": "shop.test"},
+            {"key": "traceparent", "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"},
+            {"key": "x-request-id", "value": "req-4"}
+          ]},
+          {"name": "body", "encoding": "ENCODING_FORM", "data": "eD0x", "size": "3"},
+          {"name": "response", "origin": "ORIGIN_SERVICE", "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "status", "value": "200"},
+            {"key": "size", "value": "0"}
+          ]}
+        ]
+      }
+    },
+    {
+      "name": "route ending in {$}, any method, method uppercased",
+      "route": "/api/{$}",
+      "max_body_bytes": 64,
+      "request": {"method": "get", "target": "http://shop.test/api/", "headers": [["X-Request-Id", "req-5"]]},
+      "response": {"status": 204},
+      "event": {
+        "id": "req-5",
+        "source": "http",
+        "client_address": "192.0.2.1",
+        "operation": "GET /api/",
+        "parts": [
+          {"name": "path", "encoding": "ENCODING_PAIRS"},
+          {"name": "query", "encoding": "ENCODING_PAIRS"},
+          {"name": "header", "source_wide": true, "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "host", "value": "shop.test"},
+            {"key": "x-request-id", "value": "req-5"}
+          ]},
+          {"name": "body"},
+          {"name": "response", "origin": "ORIGIN_SERVICE", "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "status", "value": "204"},
+            {"key": "size", "value": "0"}
+          ]}
+        ]
+      }
+    },
+    {
+      "name": "forwarding headers from an untrusted peer are ignored",
+      "route": "GET /api/products",
+      "max_body_bytes": 64,
+      "request": {
+        "method": "GET",
+        "target": "http://shop.test/api/products",
+        "remote_addr": "203.0.113.9:5000",
+        "headers": [["X-Request-Id", "req-6"], ["X-Forwarded-For", "198.51.100.7"]]
+      },
+      "event": {
+        "id": "req-6",
+        "source": "http",
+        "client_address": "203.0.113.9",
+        "operation": "GET /api/products",
+        "parts": [
+          {"name": "path", "encoding": "ENCODING_PAIRS"},
+          {"name": "query", "encoding": "ENCODING_PAIRS"},
+          {"name": "header", "source_wide": true, "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "host", "value": "shop.test"},
+            {"key": "x-forwarded-for", "value": "198.51.100.7"},
+            {"key": "x-request-id", "value": "req-6"}
+          ]},
+          {"name": "body"},
+          {"name": "response", "origin": "ORIGIN_SERVICE", "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "status", "value": "200"},
+            {"key": "size", "value": "0"}
+          ]}
+        ]
+      }
+    },
+    {
+      "name": "trusted proxies: X-Forwarded-For walked back to the first untrusted hop, unsampled trace",
+      "route": "GET /api/products",
+      "max_body_bytes": 64,
+      "trusted_proxies": ["10.0.0.0/8"],
+      "request": {
+        "method": "GET",
+        "target": "http://shop.test/api/products",
+        "remote_addr": "10.0.0.2:443",
+        "headers": [
+          ["X-Request-Id", "req-7"],
+          ["X-Forwarded-For", "198.51.100.7, 203.0.113.5"],
+          ["X-Forwarded-For", "10.0.0.1"],
+          ["Traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"]
+        ]
+      },
+      "event": {
+        "id": "req-7",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "source": "http",
+        "client_address": "203.0.113.5",
+        "operation": "GET /api/products",
+        "parts": [
+          {"name": "path", "encoding": "ENCODING_PAIRS"},
+          {"name": "query", "encoding": "ENCODING_PAIRS"},
+          {"name": "header", "source_wide": true, "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "host", "value": "shop.test"},
+            {"key": "traceparent", "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"},
+            {"key": "x-forwarded-for", "value": "198.51.100.7, 203.0.113.5"},
+            {"key": "x-forwarded-for", "value": "10.0.0.1"},
+            {"key": "x-request-id", "value": "req-7"}
+          ]},
+          {"name": "body"},
+          {"name": "response", "origin": "ORIGIN_SERVICE", "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "status", "value": "200"},
+            {"key": "size", "value": "0"}
+          ]}
+        ]
+      }
+    },
+    {
+      "name": "trusted proxies: RFC 7239 Forwarded wins over X-Forwarded-For, IPv6 with port",
+      "route": "GET /api/products",
+      "max_body_bytes": 64,
+      "trusted_proxies": ["10.0.0.0/8"],
+      "request": {
+        "method": "GET",
+        "target": "http://shop.test/api/products",
+        "remote_addr": "10.0.0.2:443",
+        "headers": [
+          ["X-Request-Id", "req-8"],
+          ["Forwarded", "for=192.0.2.60;proto=https, For=\"[2001:db8:cafe::17]:4711\""],
+          ["X-Forwarded-For", "198.51.100.7"]
+        ]
+      },
+      "event": {
+        "id": "req-8",
+        "source": "http",
+        "client_address": "2001:db8:cafe::17",
+        "operation": "GET /api/products",
+        "parts": [
+          {"name": "path", "encoding": "ENCODING_PAIRS"},
+          {"name": "query", "encoding": "ENCODING_PAIRS"},
+          {"name": "header", "source_wide": true, "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "forwarded", "value": "for=192.0.2.60;proto=https, For=\"[2001:db8:cafe::17]:4711\""},
+            {"key": "host", "value": "shop.test"},
+            {"key": "x-forwarded-for", "value": "198.51.100.7"},
+            {"key": "x-request-id", "value": "req-8"}
+          ]},
+          {"name": "body"},
+          {"name": "response", "origin": "ORIGIN_SERVICE", "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "status", "value": "200"},
+            {"key": "size", "value": "0"}
+          ]}
+        ]
+      }
+    },
+    {
+      "name": "credential masking: authorization and each cookie value become their byte length, other headers stay",
+      "route": "GET /api/account",
+      "max_body_bytes": 64,
+      "request": {
+        "method": "GET",
+        "target": "http://shop.test/api/account",
+        "headers": [
+          ["X-Request-Id", "req-9"],
+          ["Authorization", "Bearer abc"],
+          ["Cookie", "session=abc; theme=dark"],
+          ["Cookie", ""],
+          ["Proxy-Authorization", "Basic dXNlcjpwYXNz"]
+        ]
+      },
+      "event": {
+        "id": "req-9",
+        "source": "http",
+        "client_address": "192.0.2.1",
+        "operation": "GET /api/account",
+        "parts": [
+          {"name": "path", "encoding": "ENCODING_PAIRS"},
+          {"name": "query", "encoding": "ENCODING_PAIRS"},
+          {"name": "header", "source_wide": true, "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "authorization", "value": "10"},
+            {"key": "cookie", "value": "23"},
+            {"key": "cookie", "value": "0"},
+            {"key": "host", "value": "shop.test"},
+            {"key": "proxy-authorization", "value": "Basic dXNlcjpwYXNz"},
+            {"key": "x-request-id", "value": "req-9"}
+          ]},
+          {"name": "body"},
+          {"name": "response", "origin": "ORIGIN_SERVICE", "encoding": "ENCODING_PAIRS", "pairs": [
+            {"key": "status", "value": "200"},
+            {"key": "size", "value": "0"}
+          ]}
+        ]
+      }
+    }
+  ]
+}

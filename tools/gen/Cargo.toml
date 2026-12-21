@@ -1,0 +1,12 @@
+[package]
+name = "ember-gen"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Maintainer tool only: regenerates src/pb from an Ember checkout. Not part of the SDK build.
+[workspace]
+
+[dependencies]
+prost-build = "0.14"
+protox = "0.9"

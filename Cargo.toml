@@ -1,0 +1,75 @@
+[package]
+name = "ember"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Ember SDK for Rust: HTTP request capture and OpenTelemetry span export with local sealing"
+repository = "https://github.com/cloudproud/ember.rs"
+license = "UNLICENSED"
+publish = false
+include = ["/src", "/README.md"]
+
+[features]
+default = ["compiler", "tower"]
+# Seal with wasmtime's Cranelift compiler: about 15 times faster than the interpreter, larger and slower to build.
+compiler = ["dep:wasmtime"]
+# Tower middleware for axum, hyper and other tower-based servers.
+tower = ["dep:tower-layer", "dep:tower-service", "dep:http-body"]
+# Route templates, path parameters and peer addresses from axum (implies tower).
+axum = ["tower", "dep:axum"]
+# actix-web middleware.
+actix-web = ["dep:actix-web", "dep:actix-http", "dep:futures-core"]
+# An OpenTelemetry span exporter, and trace ids of the active OpenTelemetry span on captured requests.
+opentelemetry = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetry-proto"]
+
+[dependencies]
+base64 = "0.22"
+bytes = "1"
+crc32fast = "1.5"
+ed25519-dalek = { version = "3", default-features = false, features = ["fast", "zeroize"] }
+flate2 = "1"
+getrandom = "0.4"
+http = "1"
+httpdate = "1"
+prost = "0.14"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+sha2 = "0.11"
+tokio = { version = "1.40", features = ["rt", "time", "sync", "net"] }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+wasmi = "2"
+zeroize = "1"
+
+actix-http = { version = "3", optional = true, default-features = false }
+actix-web = { version = "4", optional = true, default-features = false }
+axum = { version = "0.8", optional = true, default-features = false, features = ["matched-path", "tokio"] }
+futures-core = { version = "0.3", optional = true }
+http-body = { version = "1", optional = true }
+opentelemetry = { version = "0.33", optional = true, default-features = false, features = ["trace"] }
+opentelemetry-proto = { version = "0.33", optional = true, default-features = false, features = ["gen-tonic-messages", "trace"] }
+opentelemetry_sdk = { version = "0.33", optional = true, default-features = false, features = ["trace"] }
+tower-layer = { version = "0.3", optional = true }
+tower-service = { version = "0.3", optional = true }
+wasmtime = { version = ">=38, <53", optional = true, default-features = false, features = ["cranelift", "runtime", "std"] }
+
+[dev-dependencies]
+actix-rt = "2"
+actix-web = { version = "4", default-features = false }
+aes-gcm = "0.11"
+axum = { version = "0.8", default-features = false, features = ["matched-path", "tokio", "http1"] }
+hkdf = "0.13"
+rsa = "0.10"
+getrandom = { version = "0.4", features = ["sys_rng"] }
+serde_json = "1"
+tokio = { version = "1.40", features = ["rt-multi-thread", "macros"] }
+tracing-subscriber = "0.3"
+tower = { version = "0.5", features = ["util"] }
+
+[profile.dev.package."*"]
+# RSA key generation and sealing in tests.
+opt-level = 2
+
+[[example]]
+name = "smoke"
+required-features = ["axum"]

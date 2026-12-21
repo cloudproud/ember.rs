@@ -1,0 +1,43 @@
+{
+  "cases": [
+    {
+      "name": "registration signed by an enrollment key",
+      "seed": "9d1f6c0e3b2a4f5e8c7d6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e",
+      "public_key": "f30cfe9ae7785946d1d26dad48e381b5a7f182f66dd5a8ec9bc8e9ee93719d91",
+      "method": "POST",
+      "path": "/v1/instances",
+      "query": "",
+      "headers": {},
+      "body_hex": "0a0473686f7012057765622d31222430313962306634652d376331612d376432652d396633612d3562366337643865396630312a201111111111111111111111111111111111111111111111111111111111111111",
+      "created": 1765360000,
+      "keyid": "019b0f4e-7c1a-7d2e-9f3a-5b6c7d8e9f01",
+      "expect": {
+        "content-digest": "sha-256=:VvNFvNpVtq5Y69SaaKm7QoUxIAX5tro5ihG8p7iVxbc=:",
+        "signature-input": "edge=(\"@method\" \"@path\" \"content-digest\");created=1765360000;keyid=\"019b0f4e-7c1a-7d2e-9f3a-5b6c7d8e9f01\";alg=\"ed25519\"",
+        "signature": "edge=:mtCQFkigSHKgZi4kAloyIuT63wDjCI0ML/luRvBcZCr56gWO0cVxsMPwL3ckYcoJjqMchQWo0wnJDPPDKqDSDw==:",
+        "signature_base": "\"@method\": POST\n\"@path\": /v1/instances\n\"content-digest\": sha-256=:VvNFvNpVtq5Y69SaaKm7QoUxIAX5tro5ihG8p7iVxbc=:\n\"@signature-params\": (\"@method\" \"@path\" \"content-digest\");created=1765360000;keyid=\"019b0f4e-7c1a-7d2e-9f3a-5b6c7d8e9f01\";alg=\"ed25519\""
+      }
+    },
+    {
+      "name": "capture batch of an event and a trace export",
+      "seed": "4c2b0f8e6d4a2c0e8f6d4b2a0c8e6f4d2b0a8c6e4f2d0b8a6c4e2f0d8b6a4c2e",
+      "public_key": "0cf840320a810320820d973c80c74f48a16cafa6563b84889cc368d1bc0d62bb",
+      "method": "POST",
+      "path": "/v1/capture",
+      "query": "",
+      "headers": {
+        "idempotency-key": "3d1b7a52-8e4c-4f0a-9b6d-2c7e5f1a8d90"
+      },
+      "body_hex": "0a670a650a057265712d3110c897a2bdb0331a2034626639326633353737623334646136613363653932396430653065343733362210303066303637616130626139303262373204687474703a13474554202f6170692f6974656d732f7b69647d4a060a04706174680a95011292010a8f010a8c010a180a160a0c736572766963652e6e616d6512060a0473686f7012700a060a0473686f7012660a104bf92f3577b34da6a3ce929d0e0e4736120800f067aa0ba902b72a13474554202f6170692f6974656d732f7b69647d3002390082e48e9bd17f18418006038f9bd17f184a1f0a0a687474702e726f75746512110a0f2f6170692f6974656d732f7b69647d120770726f63657373",
+      "created": 1765360046,
+      "keyid": "019b0f4f-0000-7000-8000-000000000001",
+      "expect": {
+        "content-digest": "sha-256=:uYazC26Poqzqisy7LkhMwH6RyX141Fnxyn7IJKgIzHI=:",
+        "signature-input": "edge=(\"@method\" \"@path\" \"content-digest\" \"idempotency-key\");created=1765360046;keyid=\"019b0f4f-0000-7000-8000-000000000001\";alg=\"ed25519\"",
+        "signature": "edge=:25IhxvpHdi0uKQ+Jh+M7iC8O/JVhUm6dz9SKXEJCZ+62OcKxBunFidsOaNqu6o+a6gLXoRwd4v96L15Hz0V0Bw==:",
+        "signature_base": "\"@method\": POST\n\"@path\": /v1/capture\n\"content-digest\": sha-256=:uYazC26Poqzqisy7LkhMwH6RyX141Fnxyn7IJKgIzHI=:\n\"idempotency-key\": 3d1b7a52-8e4c-4f0a-9b6d-2c7e5f1a8d90\n\"@signature-params\": (\"@method\" \"@path\" \"content-digest\" \"idempotency-key\");created=1765360046;keyid=\"019b0f4f-0000-7000-8000-000000000001\";alg=\"ed25519\""
+      }
+    }
+  ],
+  "description": "Edge API request signatures (docs/contract.md, \"Edge API\", \"Signatures\"): Ed25519 key seeds, requests as sent (query without '?', header names lower case, body in hex) and the headers a signer must produce. Ed25519 is deterministic, so signers reproduce them exactly; verifiers accept them at platform time `created`."
+}
