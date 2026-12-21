@@ -29,6 +29,8 @@ Create one client per process, add its middleware and close it on shutdown. `Cli
 
 - `EMBER_SERVICE`: the service node name, such as `shop`.
 - `EMBER_KEY`: the complete `emberkey1_…` connection key, or `EMBER_KEY_FILE`: a private file holding it.
+- `EMBER_API_URL` (optional): the edge API URL, such as `https://edge.lab.ember.cloudproud.io`, in place of the
+  key's. `Config::api_url` takes precedence. It follows the key URL's rules; an invalid one is an error.
 - `EMBER_TRUSTED_PROXIES` (optional): comma-separated networks of your load balancers, such as `10.0.0.0/8`.
 
 Without a key the client forwards nothing, so the same binary runs unchanged where Ember is not configured. Only

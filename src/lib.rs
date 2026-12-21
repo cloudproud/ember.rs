@@ -90,6 +90,7 @@ impl std::error::Error for Error {}
 pub struct Config {
     service: Option<String>,
     key: Option<Key>,
+    api_url: Option<String>,
     instance_name: Option<String>,
     instance_params: HashMap<String, String>,
     trusted_proxies: Vec<String>,
@@ -107,6 +108,7 @@ impl Config {
         Config {
             service: Some(service.into()),
             key: None,
+            api_url: None,
             instance_name: None,
             instance_params: HashMap::new(),
             trusted_proxies: Vec::new(),
@@ -119,7 +121,8 @@ impl Config {
     }
 
     /// A configuration from the environment: the service from `EMBER_SERVICE`, the connection key from `EMBER_KEY`
-    /// (its text) or `EMBER_KEY_FILE` (a file holding it), and trusted proxies from `EMBER_TRUSTED_PROXIES`
+    /// (its text) or `EMBER_KEY_FILE` (a file holding it), the edge API URL override from `EMBER_API_URL`
+    /// ([`Config::api_url`]), and trusted proxies from `EMBER_TRUSTED_PROXIES`
     /// (comma-separated networks). Without a key the client forwards nothing, so a service runs unchanged where
     /// Ember is not configured; an invalid key is an error.
     pub fn from_env() -> Result<Config, Error> {
@@ -127,6 +130,7 @@ impl Config {
         let mut cfg = Config::new(String::new());
         cfg.service = service;
         cfg.key = Key::from_env()?;
+        cfg.api_url = std::env::var("EMBER_API_URL").ok();
         if let Ok(proxies) = std::env::var("EMBER_TRUSTED_PROXIES") {
             cfg.trusted_proxies = proxies.split(',').map(str::trim).filter(|p| !p.is_empty()).map(Into::into).collect();
         }
@@ -145,6 +149,16 @@ impl Config {
     /// instance is registered. Platform failures are logged and counted, never returned.
     pub fn key(mut self, key: Key) -> Config {
         self.key = Some(key);
+        self
+    }
+
+    /// Overrides the edge API URL of the connection key, such as `https://edge.lab.ember.cloudproud.io`, for
+    /// registration and every request; the key's credential stays. Empty (after trimming) keeps the key's URL. The
+    /// URL follows the key's rules: http or https with a host, no user information, query or fragment, and HTTPS
+    /// outside loopback unless `EMBER_ALLOW_INSECURE_HTTP=1`. An invalid URL fails [`Client::new`]. Replaces
+    /// `EMBER_API_URL` read by [`Config::from_env`].
+    pub fn api_url(mut self, url: impl Into<String>) -> Config {
+        self.api_url = Some(url.into());
         self
     }
 
@@ -217,6 +231,7 @@ impl fmt::Debug for Config {
         f.debug_struct("Config")
             .field("service", &self.service)
             .field("key", &self.key)
+            .field("api_url", &self.api_url)
             .field("instance_name", &self.instance_name)
             .field("trusted_proxies", &self.trusted_proxies)
             .field("max_body_bytes", &self.max_body_bytes)
@@ -330,7 +345,11 @@ impl Client {
         let counters = Arc::new(Counters::default());
         let instance_id = Arc::new(Mutex::new(None));
         let (mut queue, mut stop) = (None, None);
-        if let Some(key) = config.key {
+        if let Some(mut key) = config.key {
+            if let Some(api_url) = config.api_url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+                key.platform_url =
+                    key::platform_url(api_url).map_err(|e| Error::config(format!("API URL {api_url}: {e}")))?;
+            }
             let url = &key.platform_url;
             if url.scheme() != "https" && std::env::var("EMBER_ALLOW_INSECURE_HTTP").as_deref() != Ok("1") {
                 let loopback = url
@@ -513,5 +532,16 @@ mod tests {
         let c = Client::new(Config::new("shop").key(insecure)).unwrap();
         assert_eq!(c.instance_id(), None);
         assert_eq!(request_id().len(), 36);
+        // The API URL replaces the key's, under the same rules; empty keeps the key's.
+        assert!(Client::new(Config::new("shop").key(key.clone()).api_url("http://127.0.0.1:18082")).is_ok());
+        assert!(Client::new(Config::new("shop").key(key.clone()).api_url("http://192.0.2.1")).is_err());
+        assert!(Client::new(Config::new("shop").key(key.clone()).api_url("https://edge.example.com/?q")).is_err());
+        assert!(Client::new(Config::new("shop").key(key).api_url("ftp://edge.example.com")).is_err());
+        let insecure = Key::parse(
+            "emberkey1_ChZodHRwOi8vMTI3LjAuMC4xOjE4MDgyEhABmw9PAABwAIAAAAAAAAABGiCdYbGd7_1aYLqESvSS7CzEREnFaXsyaRlwO6wDHK5_YGXUfkA",
+        )
+        .unwrap();
+        assert!(Client::new(Config::new("shop").key(insecure.clone()).api_url("  ")).is_ok());
+        assert!(Client::new(Config::new("shop").key(insecure).api_url("http://192.0.2.1")).is_err());
     }
 }

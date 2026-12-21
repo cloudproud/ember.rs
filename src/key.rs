@@ -169,22 +169,7 @@ fn from_message(m: &pb::ConnectionKey) -> Result<Key, &'static str> {
     if m.platform_url.is_empty() {
         return Err("no platform URL");
     }
-    let url = reqwest::Url::parse(&m.platform_url).map_err(|_| "platform URL does not parse")?;
-    if url.scheme() != "http" && url.scheme() != "https" {
-        return Err("platform URL is not http or https");
-    }
-    if url.host_str().is_none_or(str::is_empty) {
-        return Err("platform URL has no host");
-    }
-    if !url.username().is_empty() || url.password().is_some() {
-        return Err("platform URL has user information");
-    }
-    if url.query().is_some() {
-        return Err("platform URL has a query");
-    }
-    if url.fragment().is_some() {
-        return Err("platform URL has a fragment");
-    }
+    let url = platform_url(&m.platform_url)?;
     let c = &m.credential;
     if c.len() != 16 {
         return Err("credential is not 16 bytes");
@@ -208,6 +193,28 @@ fn from_message(m: &pb::ConnectionKey) -> Result<Key, &'static str> {
         None => return Err("no enrollment credential"),
     };
     Ok(Key { platform_url: url, credential, enrollment })
+}
+
+/// Parses and checks a platform URL, from a key or an override: http or https, with a host, and no user
+/// information, query or fragment.
+pub(crate) fn platform_url(text: &str) -> Result<reqwest::Url, &'static str> {
+    let url = reqwest::Url::parse(text).map_err(|_| "platform URL does not parse")?;
+    if url.scheme() != "http" && url.scheme() != "https" {
+        return Err("platform URL is not http or https");
+    }
+    if url.host_str().is_none_or(str::is_empty) {
+        return Err("platform URL has no host");
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("platform URL has user information");
+    }
+    if url.query().is_some() {
+        return Err("platform URL has a query");
+    }
+    if url.fragment().is_some() {
+        return Err("platform URL has a fragment");
+    }
+    Ok(url)
 }
 
 /// Reads the token file at every registration, such as a Kubernetes projected service account token the kubelet
