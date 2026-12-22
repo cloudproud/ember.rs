@@ -12,7 +12,7 @@ Prefer an SDK where you can use one: it also sees principals, spans and database
 - **No gateway yet**: [examples/envoy.yaml](examples/envoy.yaml) is a standalone Envoy in front of the service. That
   Envoy is then on the path of every request, so run replicas of it.
 
-Run one ember-envoy per Ember service. The image, `ghcr.io/cloudproud/ember-envoy:v0.2.0`, is Linux x86-64.
+Run one ember-envoy per Ember service. The image, `ghcr.io/cloudproud/ember-envoy:v0.3.0`, is Linux x86-64.
 
 ## Configure
 
