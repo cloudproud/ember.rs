@@ -5,7 +5,10 @@
 use std::borrow::Cow;
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::pin::pin;
 use std::sync::{Arc, Mutex};
+use std::task::Poll;
 use std::time::SystemTime;
 
 use crate::{Client, Prefix, pb};
@@ -155,12 +158,6 @@ struct Tap {
     total: u64,
 }
 
-impl State {
-    pub(crate) fn scope<F: Future>(self: &Arc<Self>, f: F) -> tokio::task::futures::TaskLocalFuture<Arc<State>, F> {
-        REQUEST.scope(self.clone(), f)
-    }
-}
-
 /// A request in flight, from before its handler ran until its response is complete.
 pub(crate) struct Exchange {
     client: Client,
@@ -255,7 +252,11 @@ impl Exchange {
         x.content_length = x.raw_header("content-length").and_then(|v| v.trim().parse().ok());
         x.body_encoding = body_encoding(x.raw_header("content-type").unwrap_or(""));
         x.client_address = client_address(head.peer, &x.raw_headers, &settings.trusted_proxies);
-        (x.trace_id, x.span_id, x.sampled) = trace_context(x.raw_header("traceparent"));
+        // The header names the caller's span, not this request's.
+        if let Some((trace, sampled)) = x.raw_header("traceparent").and_then(trace_parent) {
+            (x.trace_id, x.sampled) = (trace, sampled);
+        }
+        x.join_span();
         x.received_actor = match &settings.actor.0 {
             ActorKind::ClientAddress => x.client_address.clone(),
             ActorKind::Header(n) => x.raw_header(n).unwrap_or("").to_owned(),
@@ -273,6 +274,70 @@ impl Exchange {
             }
         };
         (x, set)
+    }
+
+    /// Runs the handler as this request. Tracing that instruments the handler's future activates the server span
+    /// only while it is polled, so the span is joined here too. A panic is a failure without a response, and
+    /// continues to the server once captured.
+    pub(crate) async fn run<F: Future>(mut self, handler: F) -> (Exchange, F::Output) {
+        self.join_span();
+        let mut handler = pin!(REQUEST.scope(self.state.clone(), handler));
+        let result = std::future::poll_fn(|cx| match catch_unwind(AssertUnwindSafe(|| handler.as_mut().poll(cx))) {
+            Ok(poll) => poll.map(Ok),
+            Err(panic) => Poll::Ready(Err(panic)),
+        })
+        .await;
+        match result {
+            Ok(out) => (self, out),
+            Err(panic) => {
+                self.finish(500, 0, None);
+                resume_unwind(panic)
+            }
+        }
+    }
+
+    /// Joins the request to the active OpenTelemetry span: tracing wraps the adapter, so that span is this
+    /// request's server span. The event takes its ids, and the span the matched route, which tracing around the
+    /// router may not know. A remote span context is the caller's span.
+    fn join_span(&mut self) {
+        #[cfg(feature = "opentelemetry")]
+        {
+            use opentelemetry::trace::TraceContextExt as _;
+            let cx = opentelemetry::Context::current();
+            let span = cx.span();
+            let sc = span.span_context();
+            let span_id = sc.span_id().to_string();
+            if !sc.is_valid() || sc.is_remote() || span_id == self.span_id {
+                return;
+            }
+            (self.trace_id, self.span_id, self.sampled) = (sc.trace_id().to_string(), span_id, sc.is_sampled());
+            self.set_span_route();
+        }
+    }
+
+    #[cfg(feature = "opentelemetry")]
+    fn set_span_route(&self) {
+        use opentelemetry::trace::TraceContextExt as _;
+        if let Some(route) = self.template() {
+            let route = opentelemetry::KeyValue::new("http.route", route.to_owned());
+            opentelemetry::Context::current().span().set_attribute(route);
+        }
+    }
+
+    /// Replaces the route with the one the framework's router chose, when it is only certain after routing.
+    #[cfg(feature = "actix-web")]
+    pub(crate) fn set_route(&mut self, route: Option<&str>) {
+        let route = route.map(normalize_route);
+        if route != self.route {
+            self.route = route;
+            #[cfg(feature = "opentelemetry")]
+            self.set_span_route();
+        }
+    }
+
+    /// The matched route as operations name it.
+    fn template(&self) -> Option<&str> {
+        self.route.as_deref().map(|r| r.strip_suffix("{$}").unwrap_or(r))
     }
 
     pub(crate) fn id(&self) -> &str {
@@ -305,10 +370,7 @@ impl Exchange {
     /// bound path parameters when the framework reports them; else they are read from the route template.
     pub(crate) fn finish(self, status: u16, size: u64, params: Option<Vec<pb::KeyValue>>) {
         let status = if status == 0 { 200 } else { status };
-        let operation = match &self.route {
-            Some(r) => r.strip_suffix("{$}").unwrap_or(r).to_owned(),
-            None => self.path.clone(),
-        };
+        let operation = format!("{} {}", self.method, self.template().unwrap_or(&self.path));
         let params = params.unwrap_or_else(|| self.route.as_deref().map(|r| path_params(r, &self.raw_path)).unwrap_or_default());
         let mut body = pb::Part { name: "body".into(), encoding: self.body_encoding as i32, ..Default::default() };
         if self.body {
@@ -345,7 +407,7 @@ impl Exchange {
             span_id: self.span_id,
             trace_sampled: self.sampled,
             source: SOURCE.into(),
-            operation: format!("{} {operation}", self.method),
+            operation,
             // The service had no handler: the method is not allowed, or no route matched.
             unmatched: status == 405 || (status == 404 && self.route.is_none()),
             parts: vec![
@@ -390,7 +452,13 @@ fn normalize_route(route: &str) -> String {
     let mut rest = route;
     while let Some(open) = rest.find('{') {
         out.push_str(&rest[..open]);
-        let Some(close) = rest[open..].find('}').map(|c| open + c) else { break };
+        // A regex may hold braces itself: `{id:\d{4}}`.
+        let mut depth = 0;
+        let close = rest[open..].find(|c| {
+            depth += i32::from(c == '{') - i32::from(c == '}');
+            depth == 0
+        });
+        let Some(close) = close.map(|c| open + c) else { break };
         let inner = &rest[open + 1..close];
         if let Some(name) = inner.strip_prefix('*') {
             out.push('{');
@@ -453,25 +521,6 @@ fn body_encoding(content_type: &str) -> pb::Encoding {
         pb::Encoding::Multipart
     } else {
         pb::Encoding::Unspecified
-    }
-}
-
-/// The request's trace: the active OpenTelemetry span, when tracing wraps the adapter (that span is this
-/// request's), else the trace of a valid W3C `traceparent`, whose span is the caller's and so not reported.
-fn trace_context(traceparent: Option<&str>) -> (String, String, bool) {
-    #[cfg(feature = "opentelemetry")]
-    {
-        use opentelemetry::trace::TraceContextExt as _;
-        let cx = opentelemetry::Context::current();
-        let span = cx.span();
-        let sc = span.span_context();
-        if sc.is_valid() {
-            return (sc.trace_id().to_string(), sc.span_id().to_string(), sc.is_sampled());
-        }
-    }
-    match traceparent.and_then(trace_parent) {
-        Some((trace, sampled)) => (trace, String::new(), sampled),
-        None => (String::new(), String::new(), false),
     }
 }
 
@@ -632,6 +681,7 @@ mod tests {
     fn routes() {
         assert_eq!(normalize_route("/files/{dir}/{*rest}"), "/files/{dir}/{rest...}");
         assert_eq!(normalize_route("/users/{id:\\d+}/x"), "/users/{id}/x");
+        assert_eq!(normalize_route("/reports/{year:\\d{4}}/{month:\\d{2}}"), "/reports/{year}/{month}");
         let p = path_params("/files/{dir}/{rest...}", "/files/a/b/c.txt");
         assert_eq!(p, vec![kv("dir", "a"), kv("rest", "b/c.txt")]);
         let p = path_params("/img/{name}.png", "/img/cat%20x.png");

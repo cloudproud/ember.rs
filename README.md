@@ -91,18 +91,83 @@ let ember = ember::Client::new(config)?;
 
 ## Export spans
 
-With the `opentelemetry` feature, give the tracer provider Ember's exporter. With `tracing`, bridge through
-`tracing-opentelemetry` as usual:
+With the `opentelemetry` feature, give the tracer provider Ember's exporter and put a SERVER span around the Ember
+middleware. The platform learns from each request's trace: its SERVER span and the calls below it.
+
+### axum
+
+With `opentelemetry` and `opentelemetry_sdk` 0.33, `opentelemetry-http` 0.33, `tracing-opentelemetry` 0.34,
+`tracing-subscriber` 0.3 and `tower-http` 0.7 (feature `trace`):
 
 ```rust
-let provider = opentelemetry_sdk::trace::SdkTracerProvider::builder()
+use opentelemetry::{global, trace::TracerProvider as _};
+use opentelemetry_http::HeaderExtractor;
+use opentelemetry_sdk::{propagation::TraceContextPropagator, trace::{Sampler, SdkTracerProvider}};
+use tracing_opentelemetry::OpenTelemetrySpanExt as _;
+use tracing_subscriber::prelude::*;
+
+global::set_text_map_propagator(TraceContextPropagator::new());
+let provider = SdkTracerProvider::builder()
+    .with_sampler(Sampler::AlwaysOn)
     .with_batch_exporter(ember.span_exporter())
     .build();
+tracing_subscriber::registry()
+    .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("shop")))
+    .init();
+
+let trace = tower_http::trace::TraceLayer::new_for_http().make_span_with(|req: &axum::extract::Request| {
+    let span = tracing::info_span!("request", otel.kind = "server", http.request.method = %req.method());
+    let _ = span.set_parent(global::get_text_map_propagator(|p| p.extract(&HeaderExtractor(req.headers()))));
+    span
+});
+let app = app.layer(ember.layer()).layer(trace); // The last layer is the outermost.
 ```
 
-Put the server span around the Ember middleware so that `opentelemetry::Context::current()` holds it while the
-middleware runs: the event then carries that span's ids, which join it to the span on the platform. Otherwise the
-event takes the trace id of a valid `traceparent` header. Exports over 1 MiB or 4096 spans are dropped and counted.
+OpenTelemetry's default sampler follows the caller's `traceparent`, so it drops the spans of requests a caller did
+not sample; `AlwaysOn` keeps them.
+
+### actix-web
+
+`opentelemetry-instrumentation-actix-web` 0.25 starts the SERVER span. Set the propagator, the provider and the
+subscriber as above, then call `global::set_tracer_provider(provider.clone())`:
+
+```rust
+App::new().service(orders)
+    .wrap(ember.actix())
+    .wrap(opentelemetry_instrumentation_actix_web::RequestTracing::new()) // The last wrap is the outermost.
+```
+
+### What the middleware adds
+
+The request's event carries the ids of the active span, which join it to its trace. The span gets the matched route
+template as `http.route`, in the form of the event's operation; without a matched route it gets none. The platform
+drops traces without a route. Without an active span the event takes the trace id of a valid `traceparent` header.
+
+The Rust OpenTelemetry SDK keeps both values when tracing middleware sets `http.route` as well. Ember's exporter
+sends the last one. If you send spans to Ember through an OpenTelemetry collector instead, leave `http.route` to the
+Ember middleware: the platform ignores a repeated attribute.
+
+### Database and HTTP calls
+
+Most Rust database and HTTP clients start no spans of their own. Wrap calls in CLIENT spans, and give a spawned task
+its span (or `in_current_span`), so that its work keeps its parent:
+
+```rust
+use tracing::Instrument as _;
+
+let span = tracing::info_span!("query", otel.kind = "client", db.system.name = "postgresql",
+    db.operation.name = "SELECT", db.namespace = "shop", server.address = "db.internal", server.port = 5432);
+let order = load_order(id).instrument(span).await?;
+
+let span = tracing::info_span!("charge", otel.kind = "client", http.request.method = "POST", url.scheme = "https",
+    server.address = "pay.example.com", server.port = 443);
+tokio::spawn(charge(order).instrument(span)); // A span created here has the current span as its parent.
+```
+
+A `tracing::error!` inside a span marks it as failed. Span names must be constant: put ids and URLs in attributes.
+
+On shutdown, call `provider.shutdown()` before `ember.close`, so that the last spans are sent. Exports over 1 MiB or
+4096 spans are split; a single span over 1 MiB is dropped and counted.
 
 ## What gets sent
 
@@ -111,7 +176,8 @@ query, headers, the request body prefix (64 KiB by default, `Config::max_body_by
 size. `Authorization` and `Cookie` header values are replaced by their length before anything is queued. Bodies with
 a declared `Content-Length` are read up to the capture limit before the handler runs and replayed to it; streamed
 bodies are tapped as the handler reads them. `X-Request-Id` is propagated, or generated and set on the request and
-the response. Nothing else about a request changes.
+the response. Nothing else about a request changes. A handler that panics is captured with status 500, and the panic
+continues. A request the client abandons before the response starts produces no event.
 
 The background thread extracts observations, keyed hashes and redacted spans locally, seals the original records
 with the tenant's public key and sends them only as signed batches to `/v1/capture`. There is no plaintext

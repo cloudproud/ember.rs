@@ -95,22 +95,24 @@ where
             req.headers_mut().insert(HeaderName::from_static("x-request-id"), v);
         }
         let response_id = HeaderValue::from_str(x.id()).ok();
-        let state = x.state.clone();
         let prefetch = if has_body { prefetch_len(&x) } else { 0 };
         let mut body = CapturePayload {
             inner: payload,
             replay: VecDeque::new(),
             error: None,
             ended: !has_body,
-            state: has_body.then(|| state.clone()),
+            state: has_body.then(|| x.state.clone()),
             limit: x.limit(),
         };
         let service = self.service.clone();
         Box::pin(async move {
             body.prefetch(prefetch).await;
             req.set_payload(Payload::Stream { payload: Box::pin(body) });
-            match state.scope(service.call(req)).await {
+            let (mut x, result) = x.run(async move { service.call(req).await }).await;
+            match result {
                 Ok(mut res) => {
+                    // Guards and path-rewriting middleware decide the route only while routing.
+                    x.set_route(res.request().match_pattern().as_deref());
                     if let Some(id) = response_id {
                         res.headers_mut().insert(HeaderName::from_static("x-request-id"), id);
                     }
@@ -244,19 +246,21 @@ mod tests {
 
     use crate::Config;
 
+    struct W(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for W {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
     #[actix_rt::test]
     async fn captures_requests() {
         let rec = std::sync::Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
-        struct W(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
-        impl std::io::Write for W {
-            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-                self.0.lock().unwrap().extend_from_slice(b);
-                Ok(b.len())
-            }
-            fn flush(&mut self) -> std::io::Result<()> {
-                Ok(())
-            }
-        }
         let client = crate::Client::new(Config::new("shop").max_body_bytes(4).recorder(W(rec.clone()))).unwrap();
         let app = test::init_service(App::new().wrap(client.actix()).route(
             "/items/{id}",
@@ -296,5 +300,55 @@ mod tests {
         let ev = crate::pb::Event::decode_length_delimited(&mut rest).unwrap();
         assert_eq!(ev.operation, "GET /nope");
         assert!(ev.unmatched);
+    }
+
+    #[cfg(feature = "opentelemetry")]
+    #[actix_rt::test]
+    async fn server_span_carries_the_matched_route() {
+        use actix_web::dev::Service as _;
+        use actix_web::middleware::NormalizePath;
+        use opentelemetry::context::FutureExt as _;
+        use opentelemetry::trace::TraceContextExt as _;
+
+        use crate::otel::tests::{Spans, routes, server_span};
+
+        let rec = std::sync::Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
+        let client = crate::Client::new(Config::new("shop").recorder(W(rec.clone()))).unwrap();
+        let ok = || async { "ok" };
+        let app = test::init_service(
+            App::new()
+                .wrap(NormalizePath::trim())
+                .wrap(client.actix())
+                .service(web::resource("/items/{name}").guard(actix_web::guard::Get()).to(ok))
+                .service(web::resource("/items/{id}").guard(actix_web::guard::Post()).to(ok))
+                .service(web::resource(r"/reports/{year:\d{4}}").to(ok)),
+        )
+        .await;
+        let spans = Spans::default();
+        let tracer = spans.tracer();
+        for (req, operation, route) in [
+            (test::TestRequest::get().uri("/items/a"), "GET /items/{name}", Some("/items/{name}")),
+            // The router chose the second resource by its guard.
+            (test::TestRequest::post().uri("/items/7"), "POST /items/{id}", Some("/items/{id}")),
+            // The route matches only after the path was normalized.
+            (test::TestRequest::get().uri("/reports/2026/"), "GET /reports/{year}", Some("/reports/{year}")),
+            (test::TestRequest::get().uri("/.env"), "GET /.env", None),
+        ] {
+            let cx = server_span(&tracer);
+            // As opentelemetry-instrumentation-actix-web does: the span is active only while the future is polled.
+            let response = app.call(req.to_request()).with_context(cx.clone()).await.unwrap();
+            drop(response);
+            cx.span().end();
+            let exported = spans.take();
+            assert_eq!(exported.len(), 1, "{operation}: no second server span");
+            // The exporter sends the last value.
+            assert_eq!(routes(&exported[0]).last().map(String::as_str), route, "{operation}");
+            let buf = std::mem::take(&mut *rec.lock().unwrap());
+            let ev = crate::pb::Event::decode_length_delimited(buf.as_slice()).unwrap();
+            assert_eq!(ev.operation, operation);
+            assert_eq!(ev.unmatched, route.is_none());
+            assert_eq!(ev.trace_id, exported[0].span_context.trace_id().to_string());
+            assert_eq!(ev.span_id, exported[0].span_context.span_id().to_string());
+        }
     }
 }

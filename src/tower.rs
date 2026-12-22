@@ -111,19 +111,18 @@ where
             parts.headers.insert("x-request-id", v);
         }
         let response_id = HeaderValue::from_str(x.id()).ok();
-        let state = x.state.clone();
         let prefetch = if has_body { prefetch_len(&x) } else { 0 };
         let mut body = CaptureBody {
             inner: Box::pin(body),
             replay: VecDeque::new(),
             error: None,
             ended: false,
-            state: has_body.then(|| state.clone()),
+            state: has_body.then(|| x.state.clone()),
             limit: x.limit(),
         };
         Box::pin(async move {
             body.prefetch(prefetch).await;
-            let result = state.scope(inner.call(Request::from_parts(parts, body))).await;
+            let (x, result) = x.run(async move { inner.call(Request::from_parts(parts, body)).await }).await;
             match result {
                 Ok(resp) => {
                     let (mut head, body) = resp.into_parts();
@@ -496,5 +495,81 @@ mod tests {
         assert_eq!(ev.parts[3].data, b"{\"qty\": 3} ");
         assert_eq!(ev.parts[4].pairs[1].value, "36");
         assert_eq!(client.stats().events, 1);
+    }
+
+    #[tokio::test]
+    async fn a_panic_is_captured_and_continues() {
+        let rec = Recorder::default();
+        let client = Client::new(Config::new("shop").recorder(rec.clone())).unwrap();
+        async fn handler() -> &'static str {
+            crate::set_principal("user-7");
+            tokio::task::yield_now().await;
+            panic!("handler failed")
+        }
+        let app = axum::Router::new().route("/orders/{id}", axum::routing::get(handler)).layer(client.layer());
+        let req = Request::get("/orders/42").body(AxumBody::empty()).unwrap();
+        assert!(tokio::spawn(app.oneshot(req)).await.unwrap_err().is_panic());
+        let events = rec.events();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].operation, "GET /orders/{id}");
+        assert_eq!(events[0].principal, "user-7");
+        assert_eq!(events[0].parts[4].pairs[0].value, "500");
+    }
+
+    #[cfg(feature = "opentelemetry")]
+    #[tokio::test]
+    async fn server_span_carries_the_matched_route() {
+        use opentelemetry::context::FutureExt as _;
+        use opentelemetry::trace::TraceContextExt as _;
+
+        use crate::otel::tests::{Spans, routes, server_span};
+
+        let rec = Recorder::default();
+        let client = Client::new(Config::new("shop").recorder(rec.clone())).unwrap();
+        let app = axum::Router::new()
+            .route("/orders/{id}", axum::routing::get(|| async { http::StatusCode::NOT_FOUND }))
+            .route("/files/{*rest}", axum::routing::get(|| async { "file" }))
+            .layer(client.layer());
+        let spans = Spans::default();
+        let tracer = spans.tracer();
+        for (path, route) in [
+            ("/orders/42", Some("/orders/{id}")),
+            ("/files/a/b", Some("/files/{rest...}")),
+            ("/.env", None),
+        ] {
+            let cx = server_span(&tracer);
+            let req = Request::get(path).body(AxumBody::empty()).unwrap();
+            drop(app.clone().oneshot(req).with_context(cx.clone()).await.unwrap());
+            cx.span().end();
+            let exported = spans.take();
+            assert_eq!(exported.len(), 1, "{path}: no second server span");
+            assert_eq!(routes(&exported[0]), Vec::from_iter(route), "{path}");
+            let ev = rec.events().pop().unwrap();
+            assert_eq!(ev.operation, format!("GET {}", route.unwrap_or(path)));
+            assert_eq!(ev.trace_id, exported[0].span_context.trace_id().to_string());
+            assert_eq!(ev.span_id, exported[0].span_context.span_id().to_string());
+            assert!(ev.trace_sampled);
+        }
+    }
+
+    #[cfg(feature = "opentelemetry")]
+    #[tokio::test]
+    async fn a_remote_span_context_is_not_the_request_span() {
+        use opentelemetry::context::FutureExt as _;
+        use opentelemetry::trace::{SpanContext, TraceContextExt as _, TraceFlags};
+
+        let rec = Recorder::default();
+        let client = Client::new(Config::new("shop").recorder(rec.clone())).unwrap();
+        let app = axum::Router::new().layer(client.layer());
+        let (trace, span) = (0x4bf92f3577b34da6a3ce929d0e0e4736_u128, 0x00f067aa0ba902b7_u64);
+        let caller = SpanContext::new(trace.into(), span.into(), TraceFlags::SAMPLED, true, Default::default());
+        let cx = opentelemetry::Context::new().with_remote_span_context(caller);
+        let req = Request::get("/")
+            .header("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+            .body(AxumBody::empty())
+            .unwrap();
+        drop(app.oneshot(req).with_context(cx).await.unwrap());
+        let ev = rec.events().remove(0);
+        assert_eq!((ev.trace_id.as_str(), ev.span_id.as_str()), ("4bf92f3577b34da6a3ce929d0e0e4736", ""));
     }
 }

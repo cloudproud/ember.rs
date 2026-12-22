@@ -248,13 +248,13 @@ impl fmt::Debug for Config {
 pub struct Stats {
     /// HTTP events captured.
     pub events: u64,
-    /// Span exports handed to the OpenTelemetry span exporter.
+    /// Trace exports captured by the OpenTelemetry span exporter; a large export counts once per part.
     pub traces: u64,
     /// Items the platform accepted.
     pub sent: u64,
     /// Items dropped because the queue was full.
     pub full: u64,
-    /// Items dropped because they exceed 1 MiB encoded or 4096 spans.
+    /// Items dropped because they exceed 1 MiB encoded.
     pub oversize: u64,
     /// Items of batches the platform refused (a 4xx other than 401 and 429).
     pub refused: u64,
@@ -467,10 +467,6 @@ impl Client {
         let c = &self.inner.counters;
         Counters::add(&c.traces, 1);
         let Some(q) = &self.inner.queue else { return };
-        if spans > worker::BATCH_RECORDS {
-            Counters::add(&c.oversize, 1);
-            return;
-        }
         let export = pb::TraceExport { otlp, request: String::new(), process: None };
         q.enqueue(pb::Capture { item: Some(pb::capture::Item::Traces(export)) }.encode_to_vec(), spans);
     }
