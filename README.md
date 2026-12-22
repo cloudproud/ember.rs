@@ -166,6 +166,38 @@ tokio::spawn(charge(order).instrument(span)); // A span created here has the cur
 
 A `tracing::error!` inside a span marks it as failed. Span names must be constant: put ids and URLs in attributes.
 
+### Background jobs
+
+Work outside a request, such as a queue consumer, a command or a scheduled task, is learned like a request when its
+outermost span has kind CONSUMER or INTERNAL and names the job in `ember.job`:
+
+```rust
+let span = tracing::info_span!(parent: None, "job", otel.kind = "consumer", ember.job = "invoices.close");
+close_invoices().instrument(span).await;
+```
+
+The name is 1 to 128 characters of `A-Z a-z 0-9 _ . / { } : * $ [ ] -`. Use a constant, never an id or an argument:
+the platform stores it readable. `parent: None` makes the job a trace of its own; under a local parent span it counts
+as part of that request or job.
+
+To connect consumed messages to their publisher, send the trace context with the message and make it the consumer
+span's remote parent. The job is still learned on its own:
+
+```rust
+use std::collections::HashMap;
+
+// Publisher
+let span = tracing::info_span!("publish", otel.kind = "producer");
+let mut headers = HashMap::<String, String>::new();
+global::get_text_map_propagator(|p| p.inject_context(&span.context(), &mut headers));
+queue.publish(headers, payload).instrument(span).await?;
+
+// Consumer
+let span = tracing::info_span!(parent: None, "process", otel.kind = "consumer", ember.job = "invoices.send");
+let _ = span.set_parent(global::get_text_map_propagator(|p| p.extract(&message.headers)));
+send_invoice(message).instrument(span).await;
+```
+
 On shutdown, call `provider.shutdown()` before `ember.close`, so that the last spans are sent. Exports over 1 MiB or
 4096 spans are split; a single span over 1 MiB is dropped and counted.
 

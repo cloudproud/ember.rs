@@ -113,7 +113,8 @@ pub(crate) mod tests {
     use opentelemetry_sdk::trace::{SdkTracer, SdkTracerProvider, SpanExporter};
 
     use super::*;
-    use crate::Config;
+    use crate::producer::tests::registration;
+    use crate::{Config, pb, producer};
 
     /// Keeps what a tracer exports.
     #[derive(Clone, Debug, Default)]
@@ -173,6 +174,36 @@ pub(crate) mod tests {
         let keys: Vec<&str> = attributes.iter().map(|a| a.key.as_str()).collect();
         assert_eq!(keys, ["http.request.method", "http.route"]);
         assert_eq!(attributes[1].value, Some(opentelemetry::Value::from("/files/{rest...}").into()));
+    }
+
+    #[test]
+    fn a_job_name_stays_readable_in_the_redacted_span() {
+        let spans = Spans::default();
+        let tracer = spans.tracer();
+        let mut span = tracer.span_builder("process").with_kind(SpanKind::Consumer).start(&tracer);
+        span.set_attribute(KeyValue::new("ember.job", "unnamed"));
+        span.set_attribute(KeyValue::new("invoice.id", "invoice-4711"));
+        span.set_attribute(KeyValue::new("ember.job", "invoices.send"));
+        span.end();
+        let mut items = Vec::new();
+        encode(spans.take(), &Default::default(), MAX_EXPORT_BYTES, &mut |otlp, _| {
+            let export = pb::TraceExport { otlp, request: String::new(), process: None };
+            items.push(pb::Capture { item: Some(pb::capture::Item::Traces(export)) });
+        });
+        let registration = registration("018e8a56-45dd-78e1-b18b-c3d41584c76c").encode_to_vec();
+        let mut producer = producer::new(producer::Runtime::Auto.resolve().unwrap(), &registration).unwrap();
+        let mut out = Vec::new();
+        producer.seal(&pb::CaptureBatch { items }.encode_to_vec(), &mut out).unwrap();
+        let sealed = pb::SealedBatch::decode(out.as_slice()).unwrap();
+        assert_eq!(sealed.spans.len(), 1);
+        let attributes = &sealed.spans[0].span.as_ref().unwrap().attributes;
+        assert_eq!(attributes.len(), 2);
+        let find = |key: &str| attributes.iter().find(|a| a.key == key).unwrap();
+        let job = find("ember.job");
+        assert_eq!((job.value.as_deref(), job.hash.as_str()), (Some("invoices.send"), ""));
+        let id = find("invoice.id");
+        assert_eq!((id.value.as_deref(), id.hash.len()), (None, 32));
+        assert!(!out.windows(12).any(|w| w == b"invoice-4711"));
     }
 
     #[test]
