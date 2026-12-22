@@ -184,7 +184,7 @@ pub struct Process {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Connection {
-    /// The id the server gave the connection (MariaDB's and MySQL's connection id, `CONNECTION_ID()`; PostgreSQL's
+    /// The id the server gave the connection (MariaDB's connection id, `CONNECTION_ID()`; PostgreSQL's
     /// backend process id, `pg_backend_pid()`); 0 when unknown.
     #[prost(uint64, tag = "1")]
     pub server_id: u64,
@@ -266,7 +266,7 @@ pub enum Encoding {
     Form = 3,
     /// multipart/*: not decoded; format `multipart`.
     Multipart = 4,
-    /// One SQL statement in MariaDB's and MySQL's dialect as the server received it: literals become the statement's
+    /// One SQL statement in MariaDB's dialect as the server received it: literals become the statement's
     /// fields, its template a field of its own, and an event without an operation takes the statement's verb and table
     /// (docs/contract.md, "SQL encoding").
     Mysql = 5,
@@ -1041,16 +1041,20 @@ pub struct ObservedFacts {
 /// The local spans of one invocation as closed roles.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct TraceTree {
-    /// Children of the implicit server root in parent-before-child order; at most 127.
+    /// Children of the implicit root (a server span or a background job) in parent-before-child order; at most 127.
     #[prost(message, repeated, tag = "1")]
     pub nodes: ::prost::alloc::vec::Vec<TraceNode>,
     /// Root then children in node order; empty when the timings did not match the tree.
     #[prost(message, repeated, tag = "2")]
     pub timings: ::prost::alloc::vec::Vec<SpanTiming>,
+    /// A cut tree: how many spans `nodes` leaves out, by role (every keyed internal role as `internal`), ascending.
+    /// Their roles and links are in the observation's containers all the same.
+    #[prost(message, repeated, tag = "3")]
+    pub dropped: ::prost::alloc::vec::Vec<ObservedKey>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct TraceNode {
-    /// 0 is the server; other indices refer to earlier nodes numbered from 1
+    /// 0 is the root; other indices refer to earlier nodes numbered from 1
     #[prost(uint32, tag = "1")]
     pub parent: u32,
     /// closed class or internal:<tenant-keyed digest>
@@ -1061,8 +1065,9 @@ pub struct TraceNode {
 }
 /// One OTLP span reduced to the redacted span form (ADR 0020, point 3; docs/contract.md, "Redacted spans"): ids,
 /// parent, kind, flags, times, status code, HTTP method, route, client selectors and `service.name` stay readable;
-/// the span name, every other attribute value, span events, link attributes and resource attributes are keyed hashes
-/// under `hash_key_id`. `detect::otlp::redact` produces it, and the projection reads only this form.
+/// so do validated response measurements and an INTERNAL span's normalized name. Every other name and value is a keyed
+/// hash under `hash_key_id`, attribute values with their traits. `detect::otlp::redact` produces it, and the projection
+/// reads only this form.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RedactedSpan {
     /// Redacted span schema; currently 1.
@@ -1129,11 +1134,15 @@ pub struct RedactedSpan {
     /// otherwise.
     #[prost(string, tag = "24")]
     pub database_hash: ::prost::alloc::string::String,
+    /// An INTERNAL span's name with identifier-like words replaced by placeholders, when it is 1-128 of
+    /// [A-Za-z0-9_./{}:*$[]() -] without `://`; empty otherwise. For people: detection reads `name_hash`.
+    #[prost(string, tag = "25")]
+    pub name: ::prost::alloc::string::String,
 }
-/// An attribute: readable key and either a readable value (`http.route`, `http.request.method`, `http.method`, the
-/// client selectors `db.system.name`, `db.system`, `db.operation.name`, `db.operation`, `rpc.system.name` and
-/// `rpc.system` of a span, and `service.name` of a resource, when NUL-free strings of at most 256 bytes) or a keyed hash of
-/// the value (the string, or the protojson of any other value).
+/// An attribute: readable key and either a readable `value` (docs/contract.md, "Redacted spans": the route, the method,
+/// the client selectors, `ember.job` and validated response measurements of a span, `service.name` of a resource) or a
+/// keyed `hash` of the value (the string, or the protojson of any other value) with its traits. An attribute whose key
+/// names a secret has neither: only `sensitive`, its type and its length.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RedactedAttribute {
     #[prost(string, tag = "1")]
@@ -1142,6 +1151,20 @@ pub struct RedactedAttribute {
     pub value: ::core::option::Option<::prost::alloc::string::String>,
     #[prost(string, tag = "3")]
     pub hash: ::prost::alloc::string::String,
+    /// Traits of a value that is not readable. UNSPECIFIED for bytes, and when the producer sends no traits.
+    #[prost(enumeration = "ValueType", tag = "4")]
+    pub value_type: i32,
+    #[prost(bool, tag = "5")]
+    pub sensitive: bool,
+    /// A scalar: the length in characters of its canonical text.
+    #[prost(uint64, tag = "6")]
+    pub length: u64,
+    /// A non-secret scalar: the shape of its canonical text.
+    #[prost(string, tag = "7")]
+    pub shape: ::prost::alloc::string::String,
+    /// A non-secret scalar with a numeric reading.
+    #[prost(message, optional, tag = "8")]
+    pub number: ::core::option::Option<NumberBucket>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RedactedEvent {
