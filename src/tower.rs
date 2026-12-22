@@ -21,7 +21,7 @@ use http::{HeaderValue, Request, Response};
 use http_body::{Body, Frame, SizeHint};
 
 use crate::Client;
-use crate::http::{Exchange, Head, State, prefetch_len};
+use crate::http::{Exchange, RequestHead, State, prefetch_len};
 
 /// The peer address of a request's connection, for servers that do not provide axum's `ConnectInfo`. Insert it as
 /// a request extension before the Ember layer.
@@ -94,7 +94,7 @@ where
         let route: Option<String> = None;
         let (x, set_id) = Exchange::new(
             &self.client,
-            Head {
+            RequestHead {
                 method: parts.method.as_str(),
                 path: parts.uri.path(),
                 query: parts.uri.query(),
@@ -135,7 +135,7 @@ where
                 }
                 Err(e) => {
                     // The inner service failed without a response.
-                    x.finish(500, 0, None);
+                    x.complete(500, 0, None);
                     Err(e)
                 }
             }
@@ -238,7 +238,7 @@ struct Finish {
 impl Drop for Finish {
     fn drop(&mut self) {
         if let Some(x) = self.x.take() {
-            x.finish(self.status, self.size, None);
+            x.complete(self.status, self.size, None);
         }
     }
 }
@@ -266,7 +266,7 @@ impl<B: Body> Body for ResponseBody<B> {
             Some(Err(_)) | None => true,
         };
         if done && let Some(x) = this.finish.x.take() {
-            x.finish(this.finish.status, this.finish.size, None);
+            x.complete(this.finish.status, this.finish.size, None);
         }
         Poll::Ready(frame)
     }

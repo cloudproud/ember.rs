@@ -5,15 +5,18 @@ FEATURES := axum,actix-web,opentelemetry
 
 build:
 	cargo build --features $(FEATURES)
+	cargo build --release -p ember-envoy
 
 lint:
 	cargo clippy --all-targets --features $(FEATURES) -- -D warnings
 	cargo clippy --all-targets --no-default-features -- -D warnings
+	cargo clippy -p ember-envoy --all-targets -- -D warnings
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --features $(FEATURES)
 
 test:
 	cargo test --features $(FEATURES)
 	cargo test --no-default-features --lib
+	cargo test -p ember-envoy
 
 smoke:
 	cargo run --example smoke --features axum

@@ -54,7 +54,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use prost::Message;
 
-pub use http::{Actor, RequestInfo, set_actor, set_principal};
+pub use http::{Actor, Exchange, RequestHead, RequestInfo, set_actor, set_principal};
 pub use key::{Key, TokenSource};
 #[cfg(feature = "opentelemetry")]
 pub use otel::SpanExporter;

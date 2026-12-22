@@ -1,0 +1,18 @@
+[package]
+name = "ember-envoy"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Envoy external processor that captures a service's requests for Ember"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+ember = { path = ".." }
+envoy-types = "0.8"
+matchit = "0.8"
+tokio = { version = "1.40", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-stream = { version = "0.1", default-features = false }
+tonic = { version = "0.14", default-features = false, features = ["codegen", "router", "transport"] }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

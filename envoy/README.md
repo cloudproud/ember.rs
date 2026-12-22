@@ -1,0 +1,54 @@
+# ember-envoy
+
+Captures a service's requests from the Envoy in front of it, for services you cannot add an SDK or sensor to: a
+vendor's image, a low-code platform, a language without an SDK. Envoy sends it a copy of each request and response
+through [external processing](https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_proc_filter)
+in shadow mode: it does not wait for an answer and keeps serving when ember-envoy is slow, stopped or unreachable.
+The Rust SDK in this repository then seals the capture inside your network.
+
+Prefer an SDK where you can use one: it also sees principals, spans and database calls.
+
+- **Envoy Gateway**: [examples/envoy-gateway.yaml](examples/envoy-gateway.yaml) attaches it to one HTTPRoute.
+- **No gateway yet**: [examples/envoy.yaml](examples/envoy.yaml) is a standalone Envoy in front of the service. That
+  Envoy is then on the path of every request, so run replicas of it.
+
+Run one ember-envoy per Ember service. The image, `ghcr.io/cloudproud/ember-envoy:v0.2.0`, is Linux x86-64.
+
+## Configure
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `EMBER_ENVOY_ROUTES` | | Comma-separated path templates to capture; see below. |
+| `EMBER_ENVOY_LISTEN` | `0.0.0.0:50051` | Where to accept Envoy's plaintext gRPC. |
+| `RUST_LOG` | `info` | The log filter. |
+
+`EMBER_SERVICE`, `EMBER_KEY` or `EMBER_KEY_FILE`, `EMBER_API_URL` and `EMBER_TRUSTED_PROXIES` are those of the
+[SDK](../README.md#capture-requests); the service and a key are required. Set `EMBER_TRUSTED_PROXIES` to the networks
+of the load balancers in front of Envoy, or their addresses count as the clients'.
+
+Envoy sends requests as it received them, credentials included, over plaintext gRPC. Keep that hop inside your
+network and let only Envoy reach the port.
+
+## Routes
+
+Ember learns a profile per method and route template. Envoy does not know the service's router, so name the routes:
+`{name}` matches one path segment and `{*rest}` the remainder. A literal path wins over a wildcard.
+
+- **With routes**, only requests that match one are captured.
+- **Without routes**, every request is captured under its path. Use this only when paths hold few distinct values.
+
+Give each thing you want learned separately its own literal route, such as one per webhook. One wildcard over all of
+them learns them as a single operation. Templates are readable in Ember: put no secrets or client data in them.
+
+## What Envoy must send
+
+Both examples set these; keep them when you adapt your own configuration:
+
+- shadow mode (`shadowMode`, or `observability_mode` in Envoy itself) and fail open. Without shadow mode every
+  request waits for ember-envoy, which then lets it pass unchanged and logs a warning;
+- request and response bodies as `Streamed`. Shadow mode sends no body in the buffered modes. The response body is
+  only counted, never kept;
+- the request attribute `source.address`, or events carry no client address.
+
+[What gets sent](../README.md#what-gets-sent) lists what an event holds. Headers are as Envoy forwards them, so they
+include those it adds. After a WebSocket upgrade nothing further is captured.

@@ -21,7 +21,7 @@ use actix_web::http::header::{HeaderName, HeaderValue};
 use bytes::Bytes;
 use futures_core::Stream;
 
-use crate::http::{Exchange, Head, State, prefetch_len};
+use crate::http::{Exchange, RequestHead, State, prefetch_len};
 use crate::{Client, pb};
 
 /// The middleware [`Client::actix`] returns.
@@ -78,7 +78,7 @@ where
         let query = req.query_string();
         let (x, set_id) = Exchange::new(
             &self.client,
-            Head {
+            RequestHead {
                 method: req.method().as_str(),
                 path: req.uri().path(),
                 query: (!query.is_empty()).then_some(query),
@@ -127,7 +127,7 @@ where
                     Ok(res.map_body(|_, inner| ResponseBody { inner: Box::pin(inner), finish }))
                 }
                 Err(e) => {
-                    x.finish(e.as_response_error().status_code().as_u16(), 0, None);
+                    x.complete(e.as_response_error().status_code().as_u16(), 0, None);
                     Err(e)
                 }
             }
@@ -204,7 +204,7 @@ struct Finish {
 impl Finish {
     fn done(&mut self) {
         if let Some(x) = self.x.take() {
-            x.finish(self.status, self.size, self.params.take());
+            x.complete(self.status, self.size, self.params.take());
         }
     }
 }

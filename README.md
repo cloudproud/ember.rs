@@ -4,6 +4,8 @@ Capture HTTP requests with a tower layer (axum, hyper) or actix-web middleware a
 the same client. A background thread seals evidence locally with the same edge-core module as the Go and Node.js
 SDKs and uploads signed batches. No agent or collector is required. A full queue drops telemetry, not requests.
 
+Cannot change the service? [ember-envoy](envoy/README.md) captures its requests from an Envoy in front of it.
+
 ## Install
 
 Add the SDK to your service with Rust 1.88 or newer:
@@ -251,3 +253,6 @@ re-registration.
 `make core EMBER_DIR=/path/to/ember-v1` refreshes the embedded inputs together from one Ember checkout: the
 edge-core WebAssembly module (needs the Rust `wasm32-wasip1` target), the generated protobuf types and the vectors.
 Rebuild and test before tagging a release.
+
+Both crates share a version. Pushing a `vX.Y.Z` tag that matches it tests, publishes
+`ghcr.io/cloudproud/ember-envoy:vX.Y.Z` and creates the GitHub release.

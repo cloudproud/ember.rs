@@ -159,7 +159,10 @@ struct Tap {
 }
 
 /// A request in flight, from before its handler ran until its response is complete.
-pub(crate) struct Exchange {
+///
+/// The middleware makes these itself. Start one with [`Client::begin`] to capture requests seen outside a web
+/// framework, such as those a gateway reports. Dropping it captures nothing.
+pub struct Exchange {
     client: Client,
     pub(crate) state: Arc<State>,
     start: SystemTime,
@@ -184,23 +187,50 @@ pub(crate) struct Exchange {
 }
 
 /// The head of a request as the framework presents it.
-pub(crate) struct Head<'a, H> {
+pub struct RequestHead<'a, H> {
+    /// The method.
     pub method: &'a str,
+    /// The path as received, percent-encoded.
     pub path: &'a str,
+    /// The query as received, without the `?`.
     pub query: Option<&'a str>,
     /// The URI's authority, for HTTP/2 requests, which carry no `Host` header.
     pub authority: Option<&'a str>,
+    /// Every header pair, in the order received.
     pub headers: H,
+    /// The address of the connection's other end; [`Config::trusted_proxies`](crate::Config::trusted_proxies) applies.
     pub peer: Option<SocketAddr>,
+    /// The matched route template, such as `/orders/{id}` or `/files/{*rest}`.
     pub route: Option<&'a str>,
     /// Whether the request has a body that may be non-empty.
     pub body: bool,
 }
 
+impl Client {
+    /// Starts capturing a request seen outside a web framework.
+    pub fn begin<'a, H>(&self, head: RequestHead<'a, H>) -> Exchange
+    where
+        H: Iterator<Item = (&'a str, &'a [u8])>,
+    {
+        Exchange::new(self, head).0
+    }
+}
+
 impl Exchange {
+    /// Adds the next bytes of the request body. All of them count towards its size; those past
+    /// [`Config::max_body_bytes`](crate::Config::max_body_bytes) are not kept.
+    pub fn body(&self, chunk: &[u8]) {
+        self.state.tap(chunk, self.limit);
+    }
+
+    /// Queues the event with the final status and the number of response body bytes.
+    pub fn finish(self, status: u16, size: u64) {
+        self.complete(status, size, None);
+    }
+
     /// Reads the request head. Returns the exchange and, when the request carries no `X-Request-Id`, the id to set
     /// on it.
-    pub(crate) fn new<'a, H>(client: &Client, head: Head<'a, H>) -> (Exchange, Option<String>)
+    pub(crate) fn new<'a, H>(client: &Client, head: RequestHead<'a, H>) -> (Exchange, Option<String>)
     where
         H: Iterator<Item = (&'a str, &'a [u8])>,
     {
@@ -290,7 +320,7 @@ impl Exchange {
         match result {
             Ok(out) => (self, out),
             Err(panic) => {
-                self.finish(500, 0, None);
+                self.complete(500, 0, None);
                 resume_unwind(panic)
             }
         }
@@ -368,7 +398,7 @@ impl Exchange {
 
     /// Completes the exchange with the final status and the response body bytes written. `params` are the route's
     /// bound path parameters when the framework reports them; else they are read from the route template.
-    pub(crate) fn finish(self, status: u16, size: u64, params: Option<Vec<pb::KeyValue>>) {
+    pub(crate) fn complete(self, status: u16, size: u64, params: Option<Vec<pb::KeyValue>>) {
         let status = if status == 0 { 200 } else { status };
         let operation = format!("{} {}", self.method, self.template().unwrap_or(&self.path));
         let params = params.unwrap_or_else(|| self.route.as_deref().map(|r| path_params(r, &self.raw_path)).unwrap_or_default());
