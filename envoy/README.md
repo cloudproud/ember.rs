@@ -12,7 +12,7 @@ Prefer an SDK where you can use one: it also sees principals, spans and database
 - **No gateway yet**: [examples/envoy.yaml](examples/envoy.yaml) is a standalone Envoy in front of the service. That
   Envoy is then on the path of every request, so run replicas of it.
 
-Run one ember-envoy per Ember service. The image, `ghcr.io/cloudproud/ember-envoy:v0.3.0`, is Linux x86-64.
+Run one ember-envoy per Ember service. The image, `ghcr.io/cloudproud/ember-envoy:v0.4.0`, is Linux x86-64.
 
 ## Configure
 
@@ -49,6 +49,23 @@ Both examples set these; keep them when you adapt your own configuration:
 - request and response bodies as `Streamed`. Shadow mode sends no body in the buffered modes. The response body is
   only counted, never kept;
 - the request attribute `source.address`, or events carry no client address.
+
+## Join requests to traces
+
+Envoy can start a span for each request, or continue the caller's trace, and pass it on to the service in
+`traceparent`. Point its OpenTelemetry tracing at ember-envoy, on the same port, as both examples do. Each captured
+request then carries the ids of Envoy's server span, and Ember learns that span under the request's route. Spans the
+service itself sends to Ember under that `traceparent` belong to the same trace.
+
+- Only spans of captured requests that matched one of `EMBER_ENVOY_ROUTES` are sent. All others are dropped, and so
+  are those of Envoy's own calls, such as the one to ember-envoy.
+- Envoy exports spans every 5 seconds. A captured request waits up to 10 seconds for its span inside ember-envoy, then
+  is sent without it. Envoy and the service never wait.
+- Run one replica. With more, a request and its span can reach different ones: the request is then sent without its
+  span, and the span is dropped.
+- A request the caller marked as not sampled has no span.
+
+## What an event holds
 
 [What gets sent](../README.md#what-gets-sent) lists what an event holds. Headers are as Envoy forwards them, so they
 include those it adds. After a WebSocket upgrade nothing further is captured.

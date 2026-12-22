@@ -41,6 +41,11 @@ impl Client {
     pub fn span_exporter(&self) -> SpanExporter {
         SpanExporter { client: self.clone(), resource: ResourceAttributesWithSchema::default() }
     }
+
+    /// Queues spans that arrived as OTLP, such as a gateway's. A span needs its `http.route` or `ember.job` already.
+    pub fn export_spans(&self, spans: ResourceSpans) {
+        split(spans, MAX_EXPORT_BYTES, &mut |otlp, count| self.capture_traces(otlp, count));
+    }
 }
 
 impl opentelemetry_sdk::trace::SpanExporter for SpanExporter {

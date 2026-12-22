@@ -867,7 +867,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "ember"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "actix-http",
  "actix-rt",
@@ -908,11 +908,12 @@ dependencies = [
 
 [[package]]
 name = "ember-envoy"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ember",
  "envoy-types",
  "matchit",
+ "opentelemetry-proto",
  "tokio",
  "tokio-stream",
  "tonic",
@@ -1802,6 +1803,8 @@ dependencies = [
  "opentelemetry",
  "opentelemetry_sdk",
  "prost",
+ "tonic",
+ "tonic-prost",
 ]
 
 [[package]]

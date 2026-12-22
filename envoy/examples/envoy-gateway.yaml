@@ -49,7 +49,7 @@ spec:
     spec:
       containers:
         - name: ember-envoy
-          image: ghcr.io/cloudproud/ember-envoy:v0.3.0
+          image: ghcr.io/cloudproud/ember-envoy:v0.4.0
           env:
             - name: EMBER_SERVICE
               value: shop
@@ -70,3 +70,19 @@ spec:
               memory: 64Mi
             limits:
               memory: 256Mi
+---
+# Optional: Envoy's spans, which join each captured request to its trace. Merge this into the EnvoyProxy your Gateway
+# or GatewayClass refers to. It traces every route of the gateway; ember-envoy drops the spans of requests it does not
+# capture. A ReferenceGrant is needed when ember-envoy runs in another namespace.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: gateway
+spec:
+  telemetry:
+    tracing:
+      provider:
+        type: OpenTelemetry
+        backendRefs:
+          - name: ember-envoy
+            port: 50051

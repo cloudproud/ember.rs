@@ -14,6 +14,8 @@ use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 use tonic::{Request, Response, Status, Streaming};
 
+use crate::spans::{Finished, Key, Spans};
+
 /// The path templates to capture, in axum's syntax. Without any, every request is captured under its path.
 #[derive(Clone, Default)]
 pub struct Routes(Option<matchit::Router<String>>);
@@ -44,6 +46,7 @@ impl Routes {
 pub struct Processor {
     pub ember: ember::Client,
     pub routes: Routes,
+    pub spans: Spans,
 }
 
 #[tonic::async_trait]
@@ -51,11 +54,12 @@ impl ExternalProcessor for Processor {
     type ProcessStream = ReceiverStream<Result<ProcessingResponse, Status>>;
 
     async fn process(&self, req: Request<Streaming<ProcessingRequest>>) -> Result<Response<Self::ProcessStream>, Status> {
+        let traceparent = req.metadata().get("traceparent").and_then(|v| v.to_str().ok()).map(str::to_owned);
         let mut parts = req.into_inner();
         let (replies, stream) = mpsc::channel(1);
         let processor = self.clone();
         tokio::spawn(async move {
-            let mut exchange = Exchange::default();
+            let mut exchange = Exchange { traceparent, ..Default::default() };
             // Envoy resets the stream when the client goes away; what was captured until then still counts.
             while let Ok(Some(msg)) = parts.message().await {
                 let reply = (!msg.observability_mode).then(|| proceed(&msg)).flatten();
@@ -66,7 +70,7 @@ impl ExternalProcessor for Processor {
                     break;
                 }
             }
-            exchange.finish();
+            exchange.finish(&processor);
         });
         Ok(Response::new(ReceiverStream::new(stream)))
     }
@@ -92,6 +96,10 @@ fn proceed(msg: &ProcessingRequest) -> Option<ProcessingResponse> {
 /// One request and its response.
 #[derive(Default)]
 struct Exchange {
+    /// Of Envoy's call to this processor, when Envoy traces.
+    traceparent: Option<String>,
+    /// Finds the request's server span.
+    key: Option<Key>,
     /// Taken once the event is queued; empty when the request is not captured.
     request: Option<ember::Exchange>,
     /// Known once the response started.
@@ -105,7 +113,11 @@ impl Exchange {
     fn part(&mut self, processor: &Processor, msg: ProcessingRequest) {
         let peer = peer(&msg);
         match msg.request {
-            Some(Part::RequestHeaders(h)) => self.request = begin(processor, &h, peer),
+            Some(Part::RequestHeaders(h)) => {
+                self.request = begin(processor, &h, peer);
+                self.key = self.traceparent.as_deref().zip(h.headers.as_ref().and_then(|h| text(h, "x-request-id")))
+                    .and_then(|(traceparent, id)| Key::new(traceparent, id));
+            }
             Some(Part::RequestBody(b)) => {
                 if let Some(request) = &self.request {
                     request.body(&b.body);
@@ -116,7 +128,7 @@ impl Exchange {
                 self.status = text(&headers, ":status").and_then(|s| s.parse().ok());
                 // A switched protocol's bytes are no response body.
                 if h.end_of_stream || self.status == Some(101) {
-                    return self.finish();
+                    return self.finish(processor);
                 }
                 self.size = text(&headers, "content-length").and_then(|s| s.parse().ok()).unwrap_or(0);
             }
@@ -126,7 +138,7 @@ impl Exchange {
                 }
                 self.size += b.body.len() as u64;
                 if b.end_of_stream {
-                    self.finish();
+                    self.finish(processor);
                 }
             }
             _ => {}
@@ -134,9 +146,9 @@ impl Exchange {
     }
 
     /// Queues the event, once. A request that got no response produces none, as in the SDK.
-    fn finish(&mut self) {
-        if let (Some(request), Some(status)) = (self.request.take(), self.status) {
-            request.finish(status, self.size);
+    fn finish(&mut self, processor: &Processor) {
+        if let (Some(exchange), Some(status)) = (self.request.take(), self.status) {
+            processor.spans.finish(self.key.take(), Finished { exchange, status, size: self.size });
         }
     }
 }

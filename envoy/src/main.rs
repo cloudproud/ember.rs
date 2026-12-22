@@ -1,6 +1,7 @@
 //! `ember-envoy`: captures the requests that pass through Envoy; see README.md.
 
 mod processor;
+mod spans;
 #[cfg(test)]
 mod tests;
 
@@ -8,6 +9,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use envoy_types::pb::envoy::service::ext_proc::v3::external_processor_server::ExternalProcessorServer;
+use opentelemetry_proto::tonic::collector::trace::v1::trace_service_server::TraceServiceServer;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::oneshot;
 
@@ -33,7 +35,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("set EMBER_KEY or EMBER_KEY_FILE".into());
     }
     let ember = ember::Client::from_env()?;
-    let service = ExternalProcessorServer::new(processor::Processor { ember: ember.clone(), routes });
+    let spans = spans::Spans::new(ember.clone());
+    let processor = processor::Processor { ember: ember.clone(), routes, spans: spans.clone() };
+    let server = tonic::transport::Server::builder()
+        .add_service(ExternalProcessorServer::new(processor))
+        .add_service(TraceServiceServer::new(spans.clone()));
 
     let mut term = signal(SignalKind::terminate())?;
     let mut int = signal(SignalKind::interrupt())?;
@@ -50,9 +56,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     tracing::info!(%listen, "waiting for Envoy");
     tokio::select! {
-        result = tonic::transport::Server::builder().add_service(service).serve_with_shutdown(listen, shutdown) => result?,
+        result = server.serve_with_shutdown(listen, shutdown) => result?,
         _ = drained => tracing::warn!("streams still open after {DRAIN:?}"),
     }
+    spans.release();
     if let Err(e) = ember.close(FLUSH).await {
         tracing::warn!(error = %e, "unsent capture");
     }

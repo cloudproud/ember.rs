@@ -13,7 +13,13 @@ use envoy_types::pb::google::protobuf::value::Kind;
 use envoy_types::pb::google::protobuf::{Struct, Value};
 use tokio_stream::StreamExt as _;
 
+use opentelemetry_proto::tonic::collector::trace::v1::ExportTraceServiceRequest;
+use opentelemetry_proto::tonic::collector::trace::v1::trace_service_server::TraceService as _;
+use opentelemetry_proto::tonic::common::v1::{AnyValue, KeyValue, any_value};
+use opentelemetry_proto::tonic::trace::v1::{ResourceSpans, ScopeSpans, Span, span::SpanKind};
+
 use crate::processor::{Processor, Routes};
+use crate::spans::{Finished, Key, Spans, WAIT};
 
 /// The captured events' bytes.
 #[derive(Clone, Default)]
@@ -55,7 +61,8 @@ async fn play(routes: &str, shadow: bool, parts: Vec<Part>) -> (Vec<ProcessingRe
     let ember = ember::Client::new(config).unwrap();
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let processor = Processor { ember: ember.clone(), routes: Routes::parse(routes).unwrap() };
+    let spans = Spans::new(ember.clone());
+    let processor = Processor { ember: ember.clone(), routes: Routes::parse(routes).unwrap(), spans };
     tokio::spawn(tonic::transport::Server::builder().add_service(ExternalProcessorServer::new(processor)).serve(addr));
     let mut client = loop {
         match ExternalProcessorClient::connect(format!("http://{addr}")).await {
@@ -194,4 +201,120 @@ fn invalid_routes_are_errors() {
     for routes in ["orders", "/a/{id", "/a/{x},/a/{y}"] {
         assert!(Routes::parse(routes).is_err(), "{routes}");
     }
+}
+
+const TRACE: [u8; 16] = [0xaa; 16];
+const SERVER: [u8; 8] = [0xb1; 8];
+
+/// The spans Envoy exports for a request: its call to this processor, the upstream call and the server span.
+fn envoy_spans(request_id: &str) -> Vec<Span> {
+    let span = |id: u8, kind: SpanKind, name: &str| Span {
+        trace_id: TRACE.into(), span_id: vec![id; 8], parent_span_id: SERVER.into(), kind: kind as i32,
+        name: name.into(), ..Default::default()
+    };
+    let mut server = span(0xb1, SpanKind::Server, "ingress");
+    server.parent_span_id = vec![0xcc; 8];
+    let value = AnyValue { value: Some(any_value::Value::StringValue(request_id.into())) };
+    server.attributes.push(KeyValue { key: "guid:x-request-id".into(), value: Some(value), ..Default::default() });
+    let own = span(0xb2, SpanKind::Client, "async envoy.service.ext_proc.v3.ExternalProcessor.Process egress");
+    vec![span(0xb3, SpanKind::Client, "router windmill egress"), server, own]
+}
+
+struct Joining {
+    ember: ember::Client,
+    spans: Spans,
+    recorder: Recorder,
+}
+
+impl Joining {
+    /// With `receiving`, Envoy sent spans before.
+    async fn new(receiving: bool) -> Joining {
+        let recorder = Recorder::default();
+        let ember = ember::Client::new(ember::Config::new("test").recorder(recorder.clone())).unwrap();
+        let joining = Joining { spans: Spans::new(ember.clone()), ember, recorder };
+        if receiving {
+            joining.export(vec![]).await;
+        }
+        joining
+    }
+
+    async fn export(&self, spans: Vec<Span>) {
+        let scope_spans = vec![ScopeSpans { spans, ..Default::default() }];
+        let resource_spans = vec![ResourceSpans { scope_spans, ..Default::default() }];
+        self.spans.export(tonic::Request::new(ExportTraceServiceRequest { resource_spans })).await.unwrap();
+    }
+
+    fn finish(&self, traceparent: &str, request_id: &str, route: Option<&str>) {
+        let exchange = self.ember.begin(ember::RequestHead {
+            method: "POST", path: "/hook", query: None, authority: None, headers: std::iter::empty(), peer: None, route,
+            body: false,
+        });
+        self.spans.finish(Key::new(traceparent, request_id), Finished { exchange, status: 201, size: 0 });
+    }
+
+    /// Events and trace exports queued, and whether an event names the server span.
+    fn sent(&self) -> (u64, u64, bool) {
+        let stats = self.ember.stats();
+        (stats.events, stats.traces, self.recorder.holds("b1b1b1b1b1b1b1b1") && self.recorder.holds(&"aa".repeat(16)))
+    }
+}
+
+fn traceparent(sampled: bool) -> String {
+    format!("00-{}-b2b2b2b2b2b2b2b2-0{}", "aa".repeat(16), u8::from(sampled))
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_event_waits_for_its_span() {
+    let j = Joining::new(true).await;
+    j.finish(&traceparent(true), "r1", Some("/hook"));
+    assert_eq!(j.sent(), (0, 0, false));
+    // Another request's spans, such as another service's, are neither joined nor sent.
+    j.export(envoy_spans("r2")).await;
+    assert_eq!(j.sent(), (0, 0, false));
+    j.export(envoy_spans("r1")).await;
+    assert_eq!(j.sent(), (1, 1, true));
+    tokio::time::sleep(WAIT * 2).await;
+    assert_eq!(j.sent(), (1, 1, true));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_span_may_arrive_first() {
+    let j = Joining::new(false).await;
+    j.export(envoy_spans("r1")).await;
+    assert_eq!(j.sent(), (0, 0, false));
+    j.finish(&traceparent(true), "r1", Some("/hook"));
+    assert_eq!(j.sent(), (1, 1, true));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_event_without_a_span_is_sent_after_the_wait() {
+    let j = Joining::new(true).await;
+    j.finish(&traceparent(true), "r1", Some("/hook"));
+    j.finish(&traceparent(true), "r1", Some("/hook"));
+    tokio::time::sleep(WAIT + Duration::from_secs(1)).await;
+    assert_eq!(j.sent(), (2, 0, false));
+}
+
+#[tokio::test(start_paused = true)]
+async fn events_no_span_can_follow_do_not_wait() {
+    // Envoy never sent spans.
+    let j = Joining::new(false).await;
+    j.finish(&traceparent(true), "r1", Some("/hook"));
+    assert_eq!(j.sent().0, 1);
+    let j = Joining::new(true).await;
+    j.finish(&traceparent(false), "r1", Some("/hook"));
+    j.finish("", "r1", Some("/hook"));
+    j.finish(&traceparent(true), "r1", None);
+    assert_eq!(j.sent().0, 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn waiting_events_are_bounded_and_released() {
+    let j = Joining::new(true).await;
+    for i in 0..600 {
+        j.finish(&traceparent(true), &format!("r{i}"), Some("/hook"));
+    }
+    assert_eq!(j.sent().0, 600 - 512);
+    j.spans.release();
+    assert_eq!(j.sent().0, 600);
 }

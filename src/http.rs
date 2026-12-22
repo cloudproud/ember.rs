@@ -223,6 +223,19 @@ impl Exchange {
         self.state.tap(chunk, self.limit);
     }
 
+    /// Names the sampled span that is this request, such as a gateway's server span, on the event. It joins the event
+    /// to that span on the platform, so export the span too.
+    pub fn set_span(&mut self, trace_id: [u8; 16], span_id: [u8; 8]) {
+        self.trace_id = format!("{:032x}", u128::from_be_bytes(trace_id));
+        self.span_id = format!("{:016x}", u64::from_be_bytes(span_id));
+        self.sampled = true;
+    }
+
+    /// The matched route template as the event's operation names it: what the request's span carries as `http.route`.
+    pub fn route(&self) -> Option<&str> {
+        self.route.as_deref().map(|r| r.strip_suffix("{$}").unwrap_or(r))
+    }
+
     /// Queues the event with the final status and the number of response body bytes.
     pub fn finish(self, status: u16, size: u64) {
         self.complete(status, size, None);
@@ -348,7 +361,7 @@ impl Exchange {
     #[cfg(feature = "opentelemetry")]
     fn set_span_route(&self) {
         use opentelemetry::trace::TraceContextExt as _;
-        if let Some(route) = self.template() {
+        if let Some(route) = self.route() {
             let route = opentelemetry::KeyValue::new("http.route", route.to_owned());
             opentelemetry::Context::current().span().set_attribute(route);
         }
@@ -363,11 +376,6 @@ impl Exchange {
             #[cfg(feature = "opentelemetry")]
             self.set_span_route();
         }
-    }
-
-    /// The matched route as operations name it.
-    fn template(&self) -> Option<&str> {
-        self.route.as_deref().map(|r| r.strip_suffix("{$}").unwrap_or(r))
     }
 
     pub(crate) fn id(&self) -> &str {
@@ -400,7 +408,7 @@ impl Exchange {
     /// bound path parameters when the framework reports them; else they are read from the route template.
     pub(crate) fn complete(self, status: u16, size: u64, params: Option<Vec<pb::KeyValue>>) {
         let status = if status == 0 { 200 } else { status };
-        let operation = format!("{} {}", self.method, self.template().unwrap_or(&self.path));
+        let operation = format!("{} {}", self.method, self.route().unwrap_or(&self.path));
         let params = params.unwrap_or_else(|| self.route.as_deref().map(|r| path_params(r, &self.raw_path)).unwrap_or_default());
         let mut body = pb::Part { name: "body".into(), encoding: self.body_encoding as i32, ..Default::default() };
         if self.body {
