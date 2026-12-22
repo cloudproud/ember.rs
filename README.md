@@ -250,9 +250,11 @@ It sends one synthetic request and waits until the platform accepts it.
 and an end-to-end test against a local edge API that checks registration, signatures, sealed evidence, retries and
 re-registration.
 
-`make core EMBER_DIR=/path/to/ember-v1` refreshes the embedded inputs together from one Ember checkout: the
-edge-core WebAssembly module (needs the Rust `wasm32-wasip1` target), the generated protobuf types and the vectors.
-Rebuild and test before tagging a release.
+The embedded edge-core WebAssembly module, the generated protobuf types and the vectors come from the
+[Ember runtime](https://github.com/cloudproud/ember.runtime/releases) pinned by `runtime.version` and
+`runtime.sha256`. To update them, run `make runtime-update VERSION=vX.Y.Z` with Cosign installed, then `make core`,
+and commit the pins and inputs together. `make check-runtime` fails when they differ. Set `RUNTIME_SOURCE` to the
+absolute path of a local release directory to use its files instead of downloading them.
 
 Both crates share a version. Pushing a `vX.Y.Z` tag that matches it tests, publishes
 `ghcr.io/cloudproud/ember-envoy:vX.Y.Z` and creates the GitHub release.

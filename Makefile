@@ -1,7 +1,10 @@
-EMBER_DIR ?= ../ember-v1
+.DEFAULT_GOAL := build
+RUNTIME_ASSETS := edge_core.wasm ember-proto.tar.gz
+include runtime.mk
+
 FEATURES := axum,actix-web,opentelemetry
 
-.PHONY: build lint test smoke core
+.PHONY: build lint test smoke core check-runtime check-version
 
 build:
 	cargo build --features $(FEATURES)
@@ -21,12 +24,18 @@ test:
 smoke:
 	cargo run --example smoke --features axum
 
-# Refresh the embedded inputs together from one Ember checkout: the edge-core module (Rust wasm32-wasip1 target),
-# the generated protobuf types and the contract vectors. Ordinary builds use the checked-in copies.
-core:
-	cargo rustc --manifest-path "$(EMBER_DIR)/Cargo.toml" --locked --release --target wasm32-wasip1 -p edge-core \
-		--lib --crate-type cdylib -- -C strip=symbols
-	cp "$(or $(CARGO_TARGET_DIR),$(EMBER_DIR)/target)/wasm32-wasip1/release/edge_core.wasm" src/edge_core.wasm
-	cargo run --manifest-path tools/gen/Cargo.toml -- "$(EMBER_DIR)" src/pb
-	cp "$(EMBER_DIR)"/proto/vectors/http.json "$(EMBER_DIR)"/proto/vectors/keys.json \
-		"$(EMBER_DIR)"/proto/vectors/signatures.json tests/vectors/
+# Refresh the embedded inputs together from the pinned runtime: the edge-core module, the generated protobuf types
+# and the contract vectors. Ordinary builds use the checked-in copies.
+core: runtime
+	install -m 644 "$(RUNTIME_DIR)/edge_core.wasm" src/edge_core.wasm
+	cargo run --locked --manifest-path tools/gen/Cargo.toml -- "$(RUNTIME_DIR)" src/pb
+	install -m 644 $(addprefix "$(RUNTIME_DIR)"/proto/vectors/,http.json keys.json signatures.json) tests/vectors/
+
+check-runtime: core
+	git diff --exit-code --stat -- src/edge_core.wasm src/pb tests/vectors
+
+# Both crates share the version a release tag names.
+check-version:
+	@cargo metadata --locked --no-deps --format-version 1 | \
+	  jq -e --arg version "$(VERSION)" 'all(.packages[]; "v" + .version == $$version)' >/dev/null || \
+	  { echo "$(VERSION) is not the version of both crates" >&2; exit 1; }
