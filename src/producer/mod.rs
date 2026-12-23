@@ -53,20 +53,41 @@ pub(crate) enum SealError {
     Trap,
 }
 
+/// Why a registration has no producer.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum NewError {
+    /// The guest refused the sealing parameters or could not start.
+    Registration,
+    /// The guest did not apply the redaction settings.
+    Redaction,
+}
+
 /// A registration's producer.
 pub(crate) trait Producer: Send {
+    /// Applies an encoded `Redaction`, before the first seal. After `false` the producer must not seal.
+    fn redact(&mut self, settings: &[u8]) -> bool;
+
     /// Seals a local `CaptureBatch` into an encoded `SealedBatch`, written to `out`.
     fn seal(&mut self, raw: &[u8], out: &mut dyn std::io::Write) -> Result<(), SealError>;
 }
 
-/// A producer for the encoded `InstanceRegistered`, or `None` when the guest refuses its sealing parameters or
-/// cannot start. The caller erases the registration bytes.
-pub(crate) fn new(runtime: Runtime, registration: &[u8]) -> Option<Box<dyn Producer>> {
-    match runtime {
+/// A producer for the encoded `InstanceRegistered` that applies `redaction`, an encoded `Redaction`. The caller
+/// erases both.
+pub(crate) fn new(
+    runtime: Runtime,
+    registration: &[u8],
+    redaction: Option<&[u8]>,
+) -> Result<Box<dyn Producer>, NewError> {
+    let producer = match runtime {
         #[cfg(feature = "compiler")]
         Runtime::Compiler => compiled::Producer::new(registration).map(|p| Box::new(p) as Box<dyn Producer>),
         _ => interpreted::Producer::new(registration).map(|p| Box::new(p) as Box<dyn Producer>),
+    };
+    let mut producer = producer.ok_or(NewError::Registration)?;
+    if redaction.is_some_and(|settings| !producer.redact(settings)) {
+        return Err(NewError::Redaction);
     }
+    Ok(producer)
 }
 
 /// The six WASI imports edge-core uses, on the guest's memory: real entropy for every envelope and the wall clock
@@ -163,7 +184,7 @@ pub(crate) mod tests {
         pb::CaptureBatch { items: vec![pb::Capture { item: Some(pb::capture::Item::Event(ev)) }] }.encode_to_vec()
     }
 
-    fn runtimes() -> Vec<Runtime> {
+    pub(crate) fn runtimes() -> Vec<Runtime> {
         let mut r = vec![Runtime::Interpreter];
         if cfg!(feature = "compiler") {
             r.push(Runtime::Compiler);
@@ -175,7 +196,7 @@ pub(crate) mod tests {
     fn seals_with_every_runtime() {
         let reg = registration("018e8a56-45dd-78e1-b18b-c3d41584c76c").encode_to_vec();
         for runtime in runtimes() {
-            let mut p = new(runtime, &reg).unwrap_or_else(|| panic!("{runtime:?}: no producer"));
+            let mut p = new(runtime, &reg, None).unwrap_or_else(|e| panic!("{runtime:?}: {e:?}"));
             let mut out = Vec::new();
             p.seal(&batch(), &mut out).unwrap();
             let sealed = pb::SealedBatch::decode(out.as_slice()).unwrap();
@@ -191,7 +212,7 @@ pub(crate) mod tests {
         let mut reg = registration("018e8a56-45dd-78e1-b18b-c3d41584c76c");
         reg.hash_key.truncate(16);
         for runtime in runtimes() {
-            assert!(new(runtime, &reg.encode_to_vec()).is_none(), "{runtime:?}");
+            assert_eq!(new(runtime, &reg.encode_to_vec(), None).err(), Some(NewError::Registration), "{runtime:?}");
         }
     }
 
@@ -203,7 +224,7 @@ pub(crate) mod tests {
             let keys: Vec<Vec<u8>> = (0..2)
                 .map(|_| {
                     let mut out = Vec::new();
-                    new(runtime, &reg).unwrap().seal(&batch(), &mut out).unwrap();
+                    new(runtime, &reg, None).unwrap().seal(&batch(), &mut out).unwrap();
                     let sealed = pb::SealedBatch::decode(out.as_slice()).unwrap();
                     sealing_key().decrypt(rsa::Oaep::<sha2::Sha256>::new(), &sealed.wrapped_key).unwrap()
                 })

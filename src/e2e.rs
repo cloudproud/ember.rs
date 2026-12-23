@@ -15,7 +15,7 @@ use prost::Message;
 use sha2::{Digest, Sha256};
 use tower::ServiceExt as _;
 
-use crate::producer::tests::{NODE, registration, sealing_key};
+use crate::producer::tests::{NODE, registration, runtimes, sealing_key};
 use crate::{Client, Config, Key, pb};
 
 const CREDENTIAL: [u8; 16] = [1, 155, 15, 79, 0, 0, 112, 0, 128, 0, 0, 0, 0, 0, 0, 1];
@@ -136,21 +136,26 @@ async fn wait(what: &str, f: impl Fn() -> bool) {
 }
 
 async fn request(client: &Client, path: &str) {
-    let app = axum::Router::new().fallback(|| async { "ok" }).layer(client.layer());
     let req = axum::http::Request::get(path).header("host", "shop.test").body(axum::body::Body::empty()).unwrap();
-    let resp = app.oneshot(req).await.unwrap();
-    axum::body::to_bytes(axum::body::Body::new(resp.into_body()), usize::MAX).await.unwrap();
+    serve(client, req).await;
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn registers_seals_retries_and_registers_again() {
+/// Sends `req` through the layer to a handler that knows its principal.
+async fn serve(client: &Client, req: axum::http::Request<axum::body::Body>) {
+    let handler = || async {
+        crate::set_principal("42");
+        "ok"
+    };
+    let resp = axum::Router::new().fallback(handler).layer(client.layer()).oneshot(req).await.unwrap();
+    let body = axum::body::to_bytes(axum::body::Body::new(resp.into_body()), usize::MAX).await.unwrap();
+    assert_eq!(body, "ok");
+}
+
+/// Starts an edge API that gives `answers` to the first capture requests. Returns it and a connection key for it.
+async fn start(answers: Vec<StatusCode>) -> (Shared, Key) {
     let seed = [9u8; 32];
-    let edge = Shared::default();
-    {
-        let mut e = edge.lock().unwrap();
-        e.enrollment = Some(SigningKey::from_bytes(&seed).verifying_key());
-        e.answers = vec![StatusCode::SERVICE_UNAVAILABLE];
-    }
+    let enrollment = Some(SigningKey::from_bytes(&seed).verifying_key());
+    let edge = Shared::new(Mutex::new(Edge { enrollment, answers, ..Default::default() }));
     let app = axum::Router::new()
         .route("/base/v1/instances", axum::routing::post(instances))
         .route("/base/v1/capture", axum::routing::post(capture))
@@ -158,8 +163,12 @@ async fn registers_seals_retries_and_registers_again() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/base", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (edge, Key::parse(&key_text(&url, seed)).unwrap())
+}
 
-    let key = Key::parse(&key_text(&url, seed)).unwrap();
+#[tokio::test(flavor = "multi_thread")]
+async fn registers_seals_retries_and_registers_again() {
+    let (edge, key) = start(vec![StatusCode::SERVICE_UNAVAILABLE]).await;
     let client = Client::new(Config::new("shop").key(key).instance_param("region", "eu-west")).unwrap();
     wait("registration", || client.instance_id().is_some()).await;
     assert_eq!(client.instance_id().as_deref(), Some(INSTANCES[0]));
@@ -173,7 +182,7 @@ async fn registers_seals_retries_and_registers_again() {
         assert_eq!(reg.params["ip"], "127.0.0.1");
     }
 
-    request(&client, "/a?secret=hunter2").await;
+    request(&client, "/a?q=hunter2&secret=s3cret").await;
     request(&client, "/b").await;
     wait("delivery after a 503", || client.stats().sent == 2).await;
     {
@@ -186,7 +195,9 @@ async fn registers_seals_retries_and_registers_again() {
         assert_eq!(batch.key_version, 3);
         let ops: Vec<&str> = events.iter().map(|e| e.operation.as_str()).collect();
         assert_eq!(ops, ["GET /a", "GET /b"]);
-        assert_eq!(events[0].parts[1].pairs[0].value, "hunter2", "sealed evidence keeps the raw request");
+        let query: Vec<&str> = events[0].parts[1].pairs.iter().map(|p| p.value.as_str()).collect();
+        assert_eq!(query, ["hunter2", "[redacted]"], "sealed evidence keeps the request except its secrets");
+        assert_eq!(events[0].principal, "42");
     }
 
     // A refused instance registers again with a new instance key and resends the batch.
@@ -209,6 +220,59 @@ async fn registers_seals_retries_and_registers_again() {
     // Items captured after close are not sent.
     request(&client, "/e").await;
     assert_eq!(client.stats().unsent, 1);
+}
+
+/// Every registration's producer redacts, with both runtimes.
+#[tokio::test(flavor = "multi_thread")]
+async fn redacts_before_sealing() {
+    for runtime in runtimes() {
+        let (edge, key) = start(vec![StatusCode::NO_CONTENT, StatusCode::UNAUTHORIZED]).await;
+        let config = Config::new("shop")
+            .key(key)
+            .runtime(runtime)
+            .redact("query.*, !query.limit, header.referer")
+            .identity_key("0123456789abcdef0123456789abcdef\n");
+        assert!(!format!("{config:?}").contains("0123456789abcdef"));
+        let client = Client::new(config).unwrap();
+        // The second request's 401 makes the client register again; the third is sealed by the new producer.
+        for sent in 1..=3 {
+            let req = axum::http::Request::get("/a?q=private-q&limit=10")
+                .header("host", "shop.test")
+                .header("referer", "https://private-referer.test/")
+                .header("x-api-key", "private-key")
+                .body(axum::body::Body::empty())
+                .unwrap();
+            serve(&client, req).await;
+            wait("delivery", || client.stats().sent == sent).await;
+        }
+        let e = edge.lock().unwrap();
+        assert_eq!((e.registrations.len(), e.captures.len()), (2, 4), "{runtime:?}");
+        for (_, body) in &e.captures {
+            let ev = &open(body).1[0];
+            assert!(!format!("{ev:?}").contains("private-"), "{runtime:?}: {ev:?}");
+            let query: Vec<&str> = ev.parts[1].pairs.iter().map(|p| p.value.as_str()).collect();
+            assert_eq!(query, ["[redacted]", "10"], "{runtime:?}");
+            // printf %s user:42 | openssl dgst -sha256 -hmac 0123456789abcdef0123456789abcdef
+            assert_eq!(ev.principal, "7d17066ef1888f6cf99a90aa3bde0f5a255676f149f6c7416f96b53d7771b5f9", "{runtime:?}");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn invalid_rules_send_nothing() {
+    for runtime in runtimes() {
+        let (edge, key) = start(vec![]).await;
+        let client = Client::new(Config::new("shop").key(key).runtime(runtime).redact("query.q, !")).unwrap();
+        request(&client, "/a").await;
+        // The client gives up instead of registering again, and requests are still served.
+        wait("the refusal", || client.stats().unsent == 1).await;
+        request(&client, "/b").await;
+        client.close(Duration::from_secs(5)).await.unwrap();
+        let stats = client.stats();
+        assert_eq!((stats.sent, stats.unsent, stats.errors), (0, 2, 1), "{runtime:?}");
+        let e = edge.lock().unwrap();
+        assert_eq!((e.registrations.len(), e.captures.len()), (1, 0), "{runtime:?}");
+    }
 }
 
 #[tokio::test]

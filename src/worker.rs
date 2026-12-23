@@ -14,7 +14,7 @@ use tokio::sync::{Notify, oneshot};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::key::{Enrollment, Key, MAX_ENROLLMENT_TOKEN, valid_uuid};
-use crate::producer::{self, Producer, Runtime, SealError};
+use crate::producer::{self, NewError, Producer, Runtime, SealError};
 use crate::{pb, sign};
 
 /// The media type of edge API bodies.
@@ -206,6 +206,8 @@ pub(crate) struct Registration {
     pub name: String,
     pub params: HashMap<String, String>,
     pub runtime: Runtime,
+    /// The encoded `Redaction` every producer applies.
+    pub redaction: Option<Zeroizing<Vec<u8>>>,
 }
 
 /// A request to stop: send what is queued until `deadline`, then report whether everything was sent.
@@ -354,7 +356,8 @@ impl Worker {
                     s = &mut stop => return self.finish(s.ok()).await,
                 };
                 match attempt {
-                    Ok(inst) => {
+                    Ok(None) => return self.refuse_redaction(),
+                    Ok(Some(inst)) => {
                         tracing::info!(target: "ember", instance = %inst.id, name = %self.reg.name,
                             credential = %self.reg.key.credential, "instance registered");
                         *self.instance_id.lock().unwrap_or_else(|e| e.into_inner()) = Some(inst.id.clone());
@@ -408,6 +411,16 @@ impl Worker {
         }
     }
 
+    /// Drops everything and sends nothing more: no registration can make the settings valid.
+    fn refuse_redaction(mut self) {
+        let items = self.queue.close() + self.batch.take().map_or(0, |b| b.items);
+        Counters::add(&self.counters.errors, 1);
+        Counters::add(&self.counters.unsent, items);
+        tracing::error!(target: "ember", items,
+            "redaction settings refused; not sending: check EMBER_REDACT (Config::redact) and EMBER_IDENTITY_KEY \
+             (Config::identity_key), then restart");
+    }
+
     /// Forgets the instance after a refusal or a trap; the worker registers again with a new instance key.
     fn drop_instance(&mut self) {
         self.instance = None;
@@ -445,8 +458,9 @@ impl Worker {
         Ok(resp)
     }
 
-    /// Registers the instance (`POST /v1/instances`) with a new instance key.
-    async fn register(&self) -> Result<Instance, String> {
+    /// Registers the instance (`POST /v1/instances`) with a new instance key. `None` when edge-core refuses the
+    /// redaction settings.
+    async fn register(&self) -> Result<Option<Instance>, String> {
         let mut params = self.reg.params.clone();
         if !params.contains_key("ip")
             && let Some(ip) = self.local_ip().await
@@ -515,9 +529,11 @@ impl Worker {
         if !valid_uuid(&r.id) || !valid_uuid(&r.node_id) {
             return Err("invalid registration response".into());
         }
-        let producer =
-            producer::new(self.reg.runtime, &raw).ok_or("invalid registration sealing parameters")?;
-        Ok(Instance { id: r.id, key, producer })
+        match producer::new(self.reg.runtime, &raw, self.reg.redaction.as_ref().map(|r| r.as_slice())) {
+            Ok(producer) => Ok(Some(Instance { id: r.id, key, producer })),
+            Err(NewError::Registration) => Err("invalid registration sealing parameters".into()),
+            Err(NewError::Redaction) => Ok(None),
+        }
     }
 
     /// The local address of the route to the platform, canonical; connecting a UDP socket sends nothing.

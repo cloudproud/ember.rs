@@ -12,7 +12,7 @@ Add the SDK to your service with Rust 1.88 or newer:
 
 ```toml
 [dependencies]
-ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.3.0", features = ["axum"] }
+ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.5.0", features = ["axum"] }
 ```
 
 The sealing module is embedded: builds need no protoc, CMake or downloads.
@@ -34,6 +34,7 @@ Create one client per process, add its middleware and close it on shutdown. `Cli
 - `EMBER_API_URL` (optional): the edge API URL, such as `https://edge.lab.ember.cloudproud.io`, in place of the
   key's. `Config::api_url` takes precedence. It follows the key URL's rules; an invalid one is an error.
 - `EMBER_TRUSTED_PROXIES` (optional): comma-separated networks of your load balancers, such as `10.0.0.0/8`.
+- `EMBER_REDACT` and `EMBER_IDENTITY_KEY` or `EMBER_IDENTITY_KEY_FILE` (optional): see "Redact values".
 
 Without a key the client forwards nothing, so the same binary runs unchanged where Ember is not configured. Only
 an invalid configuration is an error; an unreachable or refusing platform is logged (`tracing`, target `ember`) and
@@ -203,22 +204,48 @@ send_invoice(message).instrument(span).await;
 On shutdown, call `provider.shutdown()` before `ember.close`, so that the last spans are sent. Exports over 1 MiB or
 4096 spans are split; a single span over 1 MiB is dropped and counted.
 
+## Redact values
+
+Passwords, tokens and other secret fields are replaced by `[redacted]` before anything is sealed. Two settings remove
+more, on Ember's own thread, before anything is hashed or sealed:
+
+| Environment | `Config` | Meaning |
+|---|---|---|
+| `EMBER_REDACT` | `redact` | Rules that name values to redact, separated by commas or whitespace. |
+| `EMBER_IDENTITY_KEY`, or `EMBER_IDENTITY_KEY_FILE` | `identity_key` | Your secret HMAC key for identities, 32 to 1024 bytes. |
+
+```sh
+EMBER_REDACT="query.*, !query.limit, header.referer, body.**.email"
+```
+
+A rule is a path: `query.q`, `header.referer`, `path.id`, `body.user.email`, or `span.url.full` for a span attribute.
+`*` matches any characters and `**.` any number of path segments. `!` keeps what a rule matches, also a secret field.
+The last matching rule wins. `docs/contract.md`, "Redaction", specifies the rules.
+
+With an identity key, principals, actors and client addresses become keyed hashes before sealing, and headers that
+carry a client address are redacted. Ember never receives the key, so only you can tell whom a hash stands for:
+`printf %s user:42 | openssl dgst -sha256 -hmac "$KEY"`. A new key makes every identity new.
+
+`Config` takes precedence over the environment. An unusable identity key is an error at startup. Rules are checked in
+the background: with invalid ones the client logs an error and sends nothing, and the service keeps working.
+
 ## What gets sent
 
 Each request becomes an event as `docs/contract.md`, "HTTP mapping", specifies: the route template, path parameters,
 query, headers, the request body prefix (64 KiB by default, `Config::max_body_bytes`) and the response status and
-size. `Authorization` and `Cookie` header values are replaced by their length before anything is queued. Bodies with
-a declared `Content-Length` are read up to the capture limit before the handler runs and replayed to it; streamed
-bodies are tapped as the handler reads them. `X-Request-Id` is propagated, or generated and set on the request and
+size. `Authorization` and `Cookie` header values are replaced by their length before anything is queued, and secret
+fields and what you chose under "Redact values" by `[redacted]` before anything is sealed. Bodies with a declared
+`Content-Length` are read up to the capture limit before the handler runs and replayed to it; streamed bodies are
+tapped as the handler reads them. `X-Request-Id` is propagated, or generated and set on the request and
 the response. Nothing else about a request changes. A handler that panics is captured with status 500, and the panic
 continues. A request the client abandons before the response starts produces no event.
 
-The background thread extracts observations, keyed hashes and redacted spans locally, seals the original records
+The background thread extracts observations, keyed hashes and redacted spans locally, seals the redacted records
 with the tenant's public key and sends them only as signed batches to `/v1/capture`. There is no plaintext
 fallback: a sealing failure drops the batch. The queue holds 8 MiB by default (`Config::queue_bytes`); a full queue
 drops new items. Retries resend the same sealed bytes under the same idempotency key. `Client::stats()` reports
 items sent, refused, dropped and unsent. `Client::close` gives what is queued one attempt; dropping the last client
-handle stops without sending. Leave `Config::recorder` unset in production: it writes raw events.
+handle stops without sending. Leave `Config::recorder` unset in production: it writes events without redaction.
 
 ## Choose a runtime
 
@@ -247,8 +274,8 @@ It sends one synthetic request and waits until the platform accepts it.
 ## Development
 
 `make lint test` runs clippy for both runtimes, the contract vectors (connection keys, signatures, the HTTP mapping)
-and an end-to-end test against a local edge API that checks registration, signatures, sealed evidence, retries and
-re-registration.
+and end-to-end tests against a local edge API that check registration, signatures, sealed evidence, redaction, retries
+and re-registration.
 
 The embedded edge-core WebAssembly module, the generated protobuf types and the vectors come from the
 [Ember runtime](https://github.com/cloudproud/ember.runtime/releases) pinned by `runtime.version` and

@@ -1151,7 +1151,7 @@ pub struct RedactedAttribute {
     pub value: ::core::option::Option<::prost::alloc::string::String>,
     #[prost(string, tag = "3")]
     pub hash: ::prost::alloc::string::String,
-    /// Traits of a value that is not readable. UNSPECIFIED for bytes, and when the producer sends no traits.
+    /// Traits of a value that is not readable. UNSPECIFIED for bytes.
     #[prost(enumeration = "ValueType", tag = "4")]
     pub value_type: i32,
     #[prost(bool, tag = "5")]
@@ -1200,6 +1200,16 @@ pub struct RedactedLink {
 pub struct CaptureBatch {
     #[prost(message, repeated, tag = "1")]
     pub items: ::prost::alloc::vec::Vec<Capture>,
+}
+/// An operator's redaction settings, handed to the local producer by its SDK. Never sent to Ember.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Redaction {
+    /// Rules separated by commas or whitespace (docs/contract.md, "Redaction").
+    #[prost(string, tag = "1")]
+    pub rules: ::prost::alloc::string::String,
+    /// Secret. The operator's HMAC key for identities, 32-1024 bytes; empty: identities stay as they are.
+    #[prost(bytes = "vec", tag = "2")]
+    pub identity_key: ::prost::alloc::vec::Vec<u8>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Capture {

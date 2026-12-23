@@ -196,7 +196,7 @@ pub(crate) mod tests {
             items.push(pb::Capture { item: Some(pb::capture::Item::Traces(export)) });
         });
         let registration = registration("018e8a56-45dd-78e1-b18b-c3d41584c76c").encode_to_vec();
-        let mut producer = producer::new(producer::Runtime::Auto.resolve().unwrap(), &registration).unwrap();
+        let mut producer = producer::new(producer::Runtime::Auto.resolve().unwrap(), &registration, None).unwrap();
         let mut out = Vec::new();
         producer.seal(&pb::CaptureBatch { items }.encode_to_vec(), &mut out).unwrap();
         let sealed = pb::SealedBatch::decode(out.as_slice()).unwrap();

@@ -1,5 +1,5 @@
 //! Ember for Rust: capture HTTP requests and OpenTelemetry spans of a service. A background thread extracts
-//! observations, redacts spans and seals the original records locally with the edge-core module the Go and Node.js
+//! observations, redacts values and seals the redacted records locally with the edge-core module the Go and Node.js
 //! SDKs embed (ADR 0020), then sends signed batches to the platform's edge API. No agent or collector is required.
 //!
 //! The client never blocks, alters or fails requests (ADR 0003): captured items wait in one bounded queue per
@@ -39,6 +39,7 @@ mod pb {
     include!("pb/ember.v1.rs");
 }
 mod producer;
+mod redact;
 mod sign;
 #[cfg(feature = "tower")]
 pub mod tower;
@@ -53,6 +54,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use prost::Message;
+use zeroize::Zeroizing;
 
 pub use http::{Actor, Exchange, RequestHead, RequestInfo, set_actor, set_principal};
 pub use key::{Key, TokenSource};
@@ -95,6 +97,8 @@ pub struct Config {
     instance_params: HashMap<String, String>,
     trusted_proxies: Vec<String>,
     actor: Actor,
+    redact: String,
+    identity_key: Option<Zeroizing<Vec<u8>>>,
     max_body_bytes: usize,
     queue_bytes: usize,
     runtime: Runtime,
@@ -113,6 +117,8 @@ impl Config {
             instance_params: HashMap::new(),
             trusted_proxies: Vec::new(),
             actor: Actor::None,
+            redact: String::new(),
+            identity_key: None,
             max_body_bytes: DEFAULT_MAX_BODY_BYTES,
             queue_bytes: DEFAULT_QUEUE_BYTES,
             runtime: Runtime::Auto,
@@ -122,15 +128,19 @@ impl Config {
 
     /// A configuration from the environment: the service from `EMBER_SERVICE`, the connection key from `EMBER_KEY`
     /// (its text) or `EMBER_KEY_FILE` (a file holding it), the edge API URL override from `EMBER_API_URL`
-    /// ([`Config::api_url`]), and trusted proxies from `EMBER_TRUSTED_PROXIES`
-    /// (comma-separated networks). Without a key the client forwards nothing, so a service runs unchanged where
-    /// Ember is not configured; an invalid key is an error.
+    /// ([`Config::api_url`]), trusted proxies from `EMBER_TRUSTED_PROXIES` (comma-separated networks), redaction
+    /// rules from `EMBER_REDACT` ([`Config::redact`]), and the identity key from `EMBER_IDENTITY_KEY` or the file
+    /// `EMBER_IDENTITY_KEY_FILE` names ([`Config::identity_key`]). Without a connection key the client forwards
+    /// nothing, so a service runs unchanged where Ember is not configured. An invalid connection key, both identity
+    /// key variables and an unreadable or empty identity key file are errors.
     pub fn from_env() -> Result<Config, Error> {
         let service = std::env::var("EMBER_SERVICE").ok().filter(|s| !s.is_empty());
         let mut cfg = Config::new(String::new());
         cfg.service = service;
         cfg.key = Key::from_env()?;
         cfg.api_url = std::env::var("EMBER_API_URL").ok();
+        cfg.redact = redact::rules_from_env()?;
+        cfg.identity_key = redact::identity_key_from_env()?;
         if let Ok(proxies) = std::env::var("EMBER_TRUSTED_PROXIES") {
             cfg.trusted_proxies = proxies.split(',').map(str::trim).filter(|p| !p.is_empty()).map(Into::into).collect();
         }
@@ -199,6 +209,25 @@ impl Config {
         self
     }
 
+    /// Sets what is replaced by `[redacted]` before anything is hashed or sealed (docs/contract.md, "Redaction"):
+    /// rules separated by commas or whitespace, such as `query.*, !query.limit, header.referer, body.**.email`. The
+    /// last matching rule wins, and `!` keeps what a rule matches. Secret fields, such as passwords and tokens, are
+    /// redacted without rules. The background thread checks the rules: if they are invalid it logs an error and the
+    /// client sends nothing. Replaces `EMBER_REDACT` read by [`Config::from_env`].
+    pub fn redact(mut self, rules: impl Into<String>) -> Config {
+        self.redact = rules.into();
+        self
+    }
+
+    /// Sets your secret HMAC key for identities: principals, actors and client addresses become keyed hashes before
+    /// anything is sealed, and only you can tell whom one stands for. 32-1024 bytes, surrounding whitespace ignored;
+    /// another length fails [`Client::new`]. Ember never receives the key. A new key makes every identity new.
+    /// Replaces the key read by [`Config::from_env`].
+    pub fn identity_key(mut self, key: impl Into<Vec<u8>>) -> Config {
+        self.identity_key = Some(Zeroizing::new(key.into()));
+        self
+    }
+
     /// Sets the capture limit of request bodies; 64 KiB by default.
     pub fn max_body_bytes(mut self, n: usize) -> Config {
         self.max_body_bytes = n;
@@ -219,7 +248,7 @@ impl Config {
     }
 
     /// Writes every captured event, length-delimited protobuf, to `w` on the request path, platform or not. Events
-    /// carry request bodies: for development and tests only, and keep the file private.
+    /// carry request bodies and are not redacted: for development and tests only, and keep the file private.
     pub fn recorder(mut self, w: impl Write + Send + 'static) -> Config {
         self.recorder = Some(Box::new(w));
         self
@@ -329,7 +358,8 @@ impl fmt::Debug for Client {
 impl Client {
     /// Validates `config` and starts the client. It sends nothing itself: with a key, registration and delivery run
     /// on a background thread. Only invalid configuration is an error; an unreachable or refusing platform is
-    /// logged and counted. Works with any async runtime, or none.
+    /// logged and counted, and so are invalid redaction rules, with which nothing is sent. Works with any async
+    /// runtime, or none.
     pub fn new(config: Config) -> Result<Client, Error> {
         let runtime = config.runtime.resolve()?;
         let trusted_proxies = config
@@ -341,6 +371,7 @@ impl Client {
         if !config.actor.valid() {
             return Err(Error::config("actor names no header or cookie"));
         }
+        let redaction = redact::encode(config.redact, config.identity_key.as_ref().map(|k| k.as_slice()))?;
         let (name, params) = instance::describe(config.instance_name, config.instance_params, SystemTime::now())?;
         let counters = Arc::new(Counters::default());
         let instance_id = Arc::new(Mutex::new(None));
@@ -371,7 +402,7 @@ impl Client {
             }
             tracing::info!(target: "ember", %key, %service, instance_name = %name, "platform");
             let q = Arc::new(Queue::new(config.queue_bytes, counters.clone()));
-            let reg = worker::Registration { key, service, name, params, runtime };
+            let reg = worker::Registration { key, service, name, params, runtime, redaction };
             stop = Some(
                 worker::spawn(q.clone(), counters.clone(), reg, instance_id.clone())
                     .map_err(|e| Error::config(format!("cannot start the background thread: {e}")))?,

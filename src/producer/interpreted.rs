@@ -51,6 +51,7 @@ pub(super) struct Producer {
     store: Store<Host>,
     memory: Memory,
     alloc: TypedFunc<i32, i32>,
+    redact: TypedFunc<(i32, i32, i32), i32>,
     seal: TypedFunc<(i32, i32, i32), i64>,
     free: TypedFunc<(i32, i32), ()>,
     handle: i32,
@@ -67,6 +68,7 @@ impl Producer {
         let mut p = Producer {
             memory: instance.get_memory(&store, "memory")?,
             alloc: instance.get_typed_func(&store, "ember_alloc").ok()?,
+            redact: instance.get_typed_func(&store, "ember_service_redact").ok()?,
             seal: instance.get_typed_func(&store, "ember_service_seal").ok()?,
             free: instance.get_typed_func(&store, "ember_bytes_free").ok()?,
             handle: 0,
@@ -89,6 +91,11 @@ impl Producer {
 }
 
 impl super::Producer for Producer {
+    fn redact(&mut self, settings: &[u8]) -> bool {
+        let Some(ptr) = self.input(settings) else { return false };
+        self.redact.call(&mut self.store, (self.handle, ptr, settings.len() as i32)).is_ok_and(|applied| applied != 0)
+    }
+
     fn seal(&mut self, raw: &[u8], out: &mut dyn std::io::Write) -> Result<(), SealError> {
         let ptr = self.input(raw).ok_or(SealError::Trap)?;
         let result = self.seal.call(&mut self.store, (self.handle, ptr, raw.len() as i32)).map_err(|_| SealError::Trap)?;
