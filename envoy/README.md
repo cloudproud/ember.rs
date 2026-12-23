@@ -63,7 +63,11 @@ service itself sends to Ember under that `traceparent` belong to the same trace.
   is sent without it. Envoy and the service never wait.
 - Run one replica. With more, a request and its span can reach different ones: the request is then sent without its
   span, and the span is dropped.
-- A request the caller marked as not sampled has no span.
+- Envoy exports no span for a request whose caller marked it as not sampled. Its `always_on` sampler (Envoy Gateway:
+  `provider.openTelemetry.sampler.type: AlwaysOn`) exports one anyway.
+- Tracing is a setting of the whole gateway: Envoy then sets `traceparent` on the requests of every route, and with
+  `always_on` marks them all as sampled, even on routes whose spans it does not export. Services behind the same
+  gateway that follow the caller's sampling then record more traces.
 
 ## What an event holds
 

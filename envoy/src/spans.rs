@@ -65,6 +65,9 @@ struct Server {
     scope: Option<InstrumentationScope>,
 }
 
+/// A trace id and a span id.
+type SpanKey = (Vec<u8>, Vec<u8>);
+
 #[derive(Default)]
 struct Waiting {
     /// Counts the events, to tell those of one key apart.
@@ -74,7 +77,7 @@ struct Waiting {
     held: usize,
     servers: HashMap<Key, Server>,
     /// Envoy's upstream spans by trace and parent span id. They end, and arrive, before their server span.
-    upstream: HashMap<(Vec<u8>, Vec<u8>), (Instant, Vec<Span>)>,
+    upstream: HashMap<SpanKey, (Instant, Vec<Span>)>,
 }
 
 #[derive(Clone)]
