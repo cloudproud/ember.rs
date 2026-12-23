@@ -8,18 +8,15 @@ FEATURES := axum,actix-web,opentelemetry
 
 build:
 	cargo build --features $(FEATURES)
-	cargo build --release -p ember-envoy
 
 lint:
 	cargo clippy --all-targets --features $(FEATURES) -- -D warnings
 	cargo clippy --all-targets --no-default-features -- -D warnings
-	cargo clippy -p ember-envoy --all-targets -- -D warnings
 	RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --features $(FEATURES)
 
 test:
 	cargo test --features $(FEATURES)
 	cargo test --no-default-features --lib
-	cargo test -p ember-envoy
 
 smoke:
 	cargo run --example smoke --features axum
@@ -34,8 +31,8 @@ core: runtime
 check-runtime: core
 	git diff --exit-code --stat -- src/edge_core.wasm src/pb tests/vectors
 
-# Both crates share the version a release tag names.
+# The version a release tag names.
 check-version:
 	@cargo metadata --locked --no-deps --format-version 1 | \
 	  jq -e --arg version "$(VERSION)" 'all(.packages[]; "v" + .version == $$version)' >/dev/null || \
-	  { echo "$(VERSION) is not the version of both crates" >&2; exit 1; }
+	  { echo "$(VERSION) is not the version of the crate" >&2; exit 1; }

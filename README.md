@@ -4,7 +4,7 @@ Capture HTTP requests with a tower layer (axum, hyper) or actix-web middleware a
 the same client. A background thread seals evidence locally with the same edge-core module as the Go and Node.js
 SDKs and uploads signed batches. No agent or collector is required. A full queue drops telemetry, not requests.
 
-Cannot change the service? [ember-envoy](envoy/README.md) captures its requests from an Envoy in front of it.
+Cannot change the service? [ember-envoy](https://github.com/cloudproud/ember.envoy) captures its requests from an Envoy in front of it.
 
 ## Install
 
@@ -256,5 +256,4 @@ The embedded edge-core WebAssembly module, the generated protobuf types and the 
 and commit the pins and inputs together. `make check-runtime` fails when they differ. Set `RUNTIME_SOURCE` to the
 absolute path of a local release directory to use its files instead of downloading them.
 
-Both crates share a version. Pushing a `vX.Y.Z` tag that matches it tests, publishes
-`ghcr.io/cloudproud/ember-envoy:vX.Y.Z` and creates the GitHub release.
+Pushing a `vX.Y.Z` tag that matches the crate's version tests and creates the GitHub release.

@@ -11,32 +11,8 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
 
-  image:
-    needs: test
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: envoy/Dockerfile
-          push: true
-          provenance: false
-          tags: ghcr.io/cloudproud/ember-envoy:${{ github.ref_name }}
-          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-
   publish:
-    needs: image
+    needs: test
     runs-on: ubuntu-24.04
     permissions:
       contents: write
