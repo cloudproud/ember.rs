@@ -180,7 +180,10 @@ pub(crate) mod tests {
     }
 
     fn batch() -> Vec<u8> {
-        let ev = pb::Event { source: "http".into(), operation: "GET /".into(), id: "private".into(), ..Default::default() };
+        let operation = [("method", "GET"), ("route", "/")]
+            .map(|(key, value)| pb::KeyValue { key: key.into(), value: value.into() })
+            .into();
+        let ev = pb::Event { source: "http".into(), operation, id: "private".into(), ..Default::default() };
         pb::CaptureBatch { items: vec![pb::Capture { item: Some(pb::capture::Item::Event(ev)) }] }.encode_to_vec()
     }
 

@@ -326,6 +326,10 @@ pub(crate) mod tests {
     pub(crate) fn event(v: &Value) -> pb::Event {
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
         let b = |k: &str| v.get(k).and_then(Value::as_bool).unwrap_or(false);
+        let pair = |kv: &Value| pb::KeyValue {
+            key: kv["key"].as_str().unwrap().into(),
+            value: kv["value"].as_str().unwrap().into(),
+        };
         let parts = v["parts"]
             .as_array()
             .unwrap()
@@ -350,12 +354,7 @@ pub(crate) mod tests {
                     source_wide: p.get("source_wide").and_then(Value::as_bool).unwrap_or(false),
                     encoding: enc as i32,
                     pairs: p.get("pairs").and_then(Value::as_array).map_or_else(Vec::new, |ps| {
-                        ps.iter()
-                            .map(|kv| pb::KeyValue {
-                                key: kv["key"].as_str().unwrap().into(),
-                                value: kv["value"].as_str().unwrap().into(),
-                            })
-                            .collect()
+                        ps.iter().map(pair).collect()
                     }),
                     data: p.get("data").and_then(Value::as_str).map_or_else(Vec::new, |d| {
                         base64::engine::general_purpose::STANDARD.decode(d).unwrap()
@@ -372,7 +371,7 @@ pub(crate) mod tests {
             span_id: s("span_id"),
             trace_sampled: b("trace_sampled"),
             source: s("source"),
-            operation: s("operation"),
+            operation: v["operation"].as_array().unwrap().iter().map(pair).collect(),
             unmatched: b("unmatched"),
             parts,
             client_address: s("client_address"),
@@ -489,7 +488,7 @@ pub(crate) mod tests {
         assert_eq!(body, id.as_bytes(), "the handler saw the generated id");
         let ev = rec.events().remove(0);
         assert_eq!(ev.id, id);
-        assert_eq!(ev.operation, "POST /orders/{id}");
+        assert_eq!(crate::http::operation_text(&ev), "method=POST route=/orders/{id}");
         assert_eq!(ev.principal, "user-7");
         assert_eq!(ev.actor, "key-1");
         assert_eq!(ev.client_address, "");
@@ -497,6 +496,17 @@ pub(crate) mod tests {
         assert_eq!(ev.parts[3].data, b"{\"qty\": 3} ");
         assert_eq!(ev.parts[4].pairs[1].value, "36");
         assert_eq!(client.stats().events, 1);
+    }
+
+    #[tokio::test]
+    async fn an_authority_form_target_has_the_root_route() {
+        let rec = Recorder::default();
+        let client = Client::new(Config::new("shop").recorder(rec.clone())).unwrap();
+        let app = axum::Router::new().fallback(|| async { "ok" }).layer(client.layer());
+        let req = Request::connect("shop.test:443").body(AxumBody::empty()).unwrap();
+        assert_eq!(req.uri().path(), "");
+        send(app, req).await;
+        assert_eq!(crate::http::operation_text(&rec.events()[0]), "method=CONNECT route=/");
     }
 
     #[tokio::test]
@@ -513,7 +523,7 @@ pub(crate) mod tests {
         assert!(tokio::spawn(app.oneshot(req)).await.unwrap_err().is_panic());
         let events = rec.events();
         assert_eq!(events.len(), 1);
-        assert_eq!(events[0].operation, "GET /orders/{id}");
+        assert_eq!(crate::http::operation_text(&events[0]), "method=GET route=/orders/{id}");
         assert_eq!(events[0].principal, "user-7");
         assert_eq!(events[0].parts[4].pairs[0].value, "500");
     }
@@ -547,7 +557,7 @@ pub(crate) mod tests {
             assert_eq!(exported.len(), 1, "{path}: no second server span");
             assert_eq!(routes(&exported[0]), Vec::from_iter(route), "{path}");
             let ev = rec.events().pop().unwrap();
-            assert_eq!(ev.operation, format!("GET {}", route.unwrap_or(path)));
+            assert_eq!(crate::http::operation_text(&ev), format!("method=GET route={}", route.unwrap_or(path)));
             assert_eq!(ev.trace_id, exported[0].span_context.trace_id().to_string());
             assert_eq!(ev.span_id, exported[0].span_context.span_id().to_string());
             assert!(ev.trace_sampled);

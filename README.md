@@ -12,7 +12,7 @@ Add the SDK to your service with Rust 1.88 or newer:
 
 ```toml
 [dependencies]
-ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.6.0", features = ["axum"] }
+ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.7.0", features = ["axum"] }
 ```
 
 The sealing module is embedded: builds need no protoc, CMake or downloads.

@@ -288,7 +288,7 @@ mod tests {
         let mut rest = buf.as_slice();
         let ev = crate::pb::Event::decode_length_delimited(&mut rest).unwrap();
         assert_eq!(ev.id, id);
-        assert_eq!(ev.operation, "POST /items/{id}");
+        assert_eq!(crate::http::operation_text(&ev), "method=POST route=/items/{id}");
         assert!(!ev.unmatched);
         assert_eq!(ev.client_address, "192.0.2.9");
         assert_eq!(ev.principal, "p-1");
@@ -298,7 +298,7 @@ mod tests {
         assert_eq!((ev.parts[3].data.as_slice(), ev.parts[3].truncated, ev.parts[3].size), (&b"{\"a\""[..], true, 7));
         assert_eq!(ev.parts[4].pairs[1].value, "1");
         let ev = crate::pb::Event::decode_length_delimited(&mut rest).unwrap();
-        assert_eq!(ev.operation, "GET /nope");
+        assert_eq!(crate::http::operation_text(&ev), "method=GET route=/nope");
         assert!(ev.unmatched);
     }
 
@@ -327,12 +327,12 @@ mod tests {
         let spans = Spans::default();
         let tracer = spans.tracer();
         for (req, operation, route) in [
-            (test::TestRequest::get().uri("/items/a"), "GET /items/{name}", Some("/items/{name}")),
+            (test::TestRequest::get().uri("/items/a"), "method=GET route=/items/{name}", Some("/items/{name}")),
             // The router chose the second resource by its guard.
-            (test::TestRequest::post().uri("/items/7"), "POST /items/{id}", Some("/items/{id}")),
+            (test::TestRequest::post().uri("/items/7"), "method=POST route=/items/{id}", Some("/items/{id}")),
             // The route matches only after the path was normalized.
-            (test::TestRequest::get().uri("/reports/2026/"), "GET /reports/{year}", Some("/reports/{year}")),
-            (test::TestRequest::get().uri("/.env"), "GET /.env", None),
+            (test::TestRequest::get().uri("/reports/2026/"), "method=GET route=/reports/{year}", Some("/reports/{year}")),
+            (test::TestRequest::get().uri("/.env"), "method=GET route=/.env", None),
         ] {
             let cx = server_span(&tracer);
             // As opentelemetry-instrumentation-actix-web does: the span is active only while the future is polled.
@@ -345,7 +345,7 @@ mod tests {
             assert_eq!(routes(&exported[0]).last().map(String::as_str), route, "{operation}");
             let buf = std::mem::take(&mut *rec.lock().unwrap());
             let ev = crate::pb::Event::decode_length_delimited(buf.as_slice()).unwrap();
-            assert_eq!(ev.operation, operation);
+            assert_eq!(crate::http::operation_text(&ev), operation);
             assert_eq!(ev.unmatched, route.is_none());
             assert_eq!(ev.trace_id, exported[0].span_context.trace_id().to_string());
             assert_eq!(ev.span_id, exported[0].span_context.span_id().to_string());

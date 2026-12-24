@@ -16,7 +16,7 @@
         "id": "req-1",
         "source": "http",
         "client_address": "192.0.2.1",
-        "operation": "POST /api/items/{id}",
+        "operation": [{"key": "method", "value": "POST"}, {"key": "route", "value": "/api/items/{id}"}],
         "parts": [
           {"name": "path", "encoding": "ENCODING_PAIRS", "pairs": [{"key": "id", "value": "\ufffd7"}]},
           {"name": "query", "encoding": "ENCODING_PAIRS", "pairs": [{"key": "b", "value": "2"}, {"key": "a", "value": "1"}]},
@@ -42,7 +42,7 @@
         "id": "req-2",
         "source": "http",
         "client_address": "192.0.2.1",
-        "operation": "GET /.env",
+        "operation": [{"key": "method", "value": "GET"}, {"key": "route", "value": "/.env"}],
         "unmatched": true,
         "parts": [
           {"name": "path", "encoding": "ENCODING_PAIRS"},
@@ -68,7 +68,7 @@
         "id": "req-3",
         "source": "http",
         "client_address": "192.0.2.1",
-        "operation": "DELETE /api/products",
+        "operation": [{"key": "method", "value": "DELETE"}, {"key": "route", "value": "/api/products"}],
         "unmatched": true,
         "parts": [
           {"name": "path", "encoding": "ENCODING_PAIRS"},
@@ -105,7 +105,7 @@
         "trace_sampled": true,
         "source": "http",
         "client_address": "192.0.2.1",
-        "operation": "POST /files/{dir}/{rest...}",
+        "operation": [{"key": "method", "value": "POST"}, {"key": "route", "value": "/files/{dir}/{rest...}"}],
         "parts": [
           {"name": "path", "encoding": "ENCODING_PAIRS", "pairs": [{"key": "dir", "value": "a"}, {"key": "rest", "value": "b/c.txt"}]},
           {"name": "query", "encoding": "ENCODING_PAIRS"},
@@ -133,7 +133,7 @@
         "id": "req-5",
         "source": "http",
         "client_address": "192.0.2.1",
-        "operation": "GET /api/",
+        "operation": [{"key": "method", "value": "GET"}, {"key": "route", "value": "/api/"}],
         "parts": [
           {"name": "path", "encoding": "ENCODING_PAIRS"},
           {"name": "query", "encoding": "ENCODING_PAIRS"},
@@ -163,7 +163,7 @@
         "id": "req-6",
         "source": "http",
         "client_address": "203.0.113.9",
-        "operation": "GET /api/products",
+        "operation": [{"key": "method", "value": "GET"}, {"key": "route", "value": "/api/products"}],
         "parts": [
           {"name": "path", "encoding": "ENCODING_PAIRS"},
           {"name": "query", "encoding": "ENCODING_PAIRS"},
@@ -201,7 +201,7 @@
         "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
         "source": "http",
         "client_address": "203.0.113.5",
-        "operation": "GET /api/products",
+        "operation": [{"key": "method", "value": "GET"}, {"key": "route", "value": "/api/products"}],
         "parts": [
           {"name": "path", "encoding": "ENCODING_PAIRS"},
           {"name": "query", "encoding": "ENCODING_PAIRS"},
@@ -239,7 +239,7 @@
         "id": "req-8",
         "source": "http",
         "client_address": "2001:db8:cafe::17",
-        "operation": "GET /api/products",
+        "operation": [{"key": "method", "value": "GET"}, {"key": "route", "value": "/api/products"}],
         "parts": [
           {"name": "path", "encoding": "ENCODING_PAIRS"},
           {"name": "query", "encoding": "ENCODING_PAIRS"},
@@ -276,7 +276,7 @@
         "id": "req-9",
         "source": "http",
         "client_address": "192.0.2.1",
-        "operation": "GET /api/account",
+        "operation": [{"key": "method", "value": "GET"}, {"key": "route", "value": "/api/account"}],
         "parts": [
           {"name": "path", "encoding": "ENCODING_PAIRS"},
           {"name": "query", "encoding": "ENCODING_PAIRS"},

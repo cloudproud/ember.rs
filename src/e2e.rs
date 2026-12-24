@@ -196,8 +196,8 @@ async fn registers_seals_retries_and_registers_again() {
         let (batch, events) = open(&e.captures[0].1);
         assert_eq!(batch.node, NODE.replace('-', "").as_bytes().chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap()).collect::<Vec<_>>());
         assert_eq!(batch.key_version, 3);
-        let ops: Vec<&str> = events.iter().map(|e| e.operation.as_str()).collect();
-        assert_eq!(ops, ["GET /a", "GET /b"]);
+        let ops: Vec<String> = events.iter().map(crate::http::operation_text).collect();
+        assert_eq!(ops, ["method=GET route=/a", "method=GET route=/b"]);
         let query: Vec<&str> = events[0].parts[1].pairs.iter().map(|p| p.value.as_str()).collect();
         assert_eq!(query, ["hunter2", "[redacted]"], "sealed evidence keeps the request except its secrets");
         assert_eq!(events[0].principal, "42");
@@ -212,7 +212,7 @@ async fn registers_seals_retries_and_registers_again() {
         assert_eq!(e.registrations.len(), 2);
         assert_ne!(e.keys[0], e.keys[1]);
         assert_eq!(e.captures[2].0, e.captures[3].0);
-        assert_eq!(open(&e.captures[3].1).1[0].operation, "GET /c");
+        assert_eq!(crate::http::operation_text(&open(&e.captures[3].1).1[0]), "method=GET route=/c");
     }
     assert_eq!(client.instance_id().as_deref(), Some(INSTANCES[1]));
 
