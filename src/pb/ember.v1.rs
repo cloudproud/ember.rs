@@ -116,12 +116,18 @@ pub struct Event {
     /// profile per node, source and peer (ADR 0002, ADR 0021).
     #[prost(string, tag = "6")]
     pub source: ::prost::alloc::string::String,
-    /// Low-cardinality name of what the activity does, as a template, never raw values ("POST /api/users/{id}",
-    /// "/shop.Orders/Create", "SELECT orders"). One profile section per operation. The engine replaces
-    /// identifier-like segments with placeholders, so adapters without a template may send the raw name. Not "*"
-    /// (the source-wide section), and not empty unless a part is ENCODING_SQL, whose statement then names it.
+    /// The text of the operation, from sensors of before `operation` held pairs; read only while `operation` is empty.
+    /// Temporary (ADR 0002, "Current implementation gaps").
+    #[deprecated]
     #[prost(string, tag = "7")]
-    pub operation: ::prost::alloc::string::String,
+    pub operation_text: ::prost::alloc::string::String,
+    /// What the activity does, as low-cardinality pairs that are its identity together, in any order: `method=POST`
+    /// and `route=/api/users/{id}` (docs/contract.md, "Operations", lists each source's keys). Values are templates,
+    /// never raw values; what only describes the activity is a part. One profile section per operation. The engine
+    /// replaces identifier-like segments with placeholders, so adapters without a template may send the raw name.
+    /// Empty only when a part is an SQL encoding, whose statement then names it.
+    #[prost(message, repeated, tag = "19")]
+    pub operation: ::prost::alloc::vec::Vec<KeyValue>,
     /// The service had no handler for the activity (HTTP: a 405, or a 404 for which no route matched). Analyzed,
     /// never learned (ADR 0001).
     #[prost(bool, tag = "8")]
@@ -315,7 +321,7 @@ pub struct Report {
     pub event_id: ::prost::alloc::string::String,
     #[prost(string, tag = "2")]
     pub profile_version: ::prost::alloc::string::String,
-    /// The event's operation after placeholder normalization (`POST /api/users/{id}`).
+    /// The text of the observation's operation (`POST /api/users/{id}`; docs/contract.md, "Operations").
     #[prost(string, tag = "3")]
     pub operation: ::prost::alloc::string::String,
     #[prost(message, repeated, tag = "4")]
@@ -899,7 +905,7 @@ impl EffectOutcome {
 /// classes. Structure stays readable: the operation, field and container keys, shapes and service-origin values.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Observation {
-    /// Observation schema; currently 1. Observations of another schema are refused.
+    /// Observation schema; currently 2. Observations of another schema are refused, but the platform reads 1.
     #[prost(uint32, tag = "1")]
     pub schema: u32,
     /// Key of every hash in the observation.
@@ -913,10 +919,16 @@ pub struct Observation {
     pub ts: i64,
     #[prost(string, tag = "5")]
     pub source: ::prost::alloc::string::String,
-    /// `Event.operation` with identifier-like segments replaced by placeholders, or the operation its SQL statement
-    /// names; `METHOD ROUTE` for a `trace` observation.
+    /// The text of the operation in schema 1, which the platform still accepts; empty in schema 2. Temporary (ADR 0002,
+    /// "Current implementation gaps").
+    #[deprecated]
     #[prost(string, tag = "6")]
-    pub operation: ::prost::alloc::string::String,
+    pub operation_text: ::prost::alloc::string::String,
+    /// `Event.operation` with identifier-like segments replaced by placeholders, or the operation its SQL statement
+    /// names; `method` and `route`, or `job`, for a `trace` observation. Its text (docs/contract.md, "Operations") names
+    /// the profile section, statistics and reports.
+    #[prost(message, repeated, tag = "20")]
+    pub operation: ::prost::alloc::vec::Vec<KeyValue>,
     #[prost(bool, tag = "7")]
     pub unmatched: bool,
     /// `Event.trace_id` and `Event.span_id` when well-formed (32 and 16 lowercase hex digits, not all zero), else empty.

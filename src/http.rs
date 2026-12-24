@@ -410,7 +410,12 @@ impl Exchange {
     /// bound path parameters when the framework reports them; else they are read from the route template.
     pub(crate) fn complete(self, status: u16, size: u64, params: Option<Vec<pb::KeyValue>>) {
         let status = if status == 0 { 200 } else { status };
-        let operation = format!("{} {}", self.method, self.route().unwrap_or(&self.path));
+        // An authority-form target has no path, which means `/`.
+        let route = self.route().unwrap_or(if self.path.is_empty() { "/" } else { &self.path });
+        let operation = vec![
+            pb::KeyValue { key: "method".into(), value: self.method.clone() },
+            pb::KeyValue { key: "route".into(), value: route.to_owned() },
+        ];
         let params = params.unwrap_or_else(|| self.route.as_deref().map(|r| path_params(r, &self.raw_path)).unwrap_or_default());
         let mut body = pb::Part { name: "body".into(), encoding: self.body_encoding as i32, ..Default::default() };
         if self.body {
@@ -464,6 +469,12 @@ impl Exchange {
         };
         self.client.capture(ev);
     }
+}
+
+/// The pairs of an event's operation as sent, `KEY=VALUE` each.
+#[cfg(test)]
+pub(crate) fn operation_text(ev: &pb::Event) -> String {
+    ev.operation.iter().map(|p| format!("{}={}", p.key, p.value)).collect::<Vec<_>>().join(" ")
 }
 
 impl State {
