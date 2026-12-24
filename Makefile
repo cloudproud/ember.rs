@@ -26,7 +26,7 @@ smoke:
 core: runtime
 	install -m 644 "$(RUNTIME_DIR)/edge_core.wasm" src/edge_core.wasm
 	cargo run --locked --manifest-path tools/gen/Cargo.toml -- "$(RUNTIME_DIR)" src/pb
-	install -m 644 $(addprefix "$(RUNTIME_DIR)"/proto/vectors/,http.json keys.json signatures.json) tests/vectors/
+	install -m 644 $(addprefix "$(RUNTIME_DIR)"/proto/vectors/,http.json keys.json redact.json redact-spans.json signatures.json) tests/vectors/
 
 check-runtime: core
 	git diff --exit-code --stat -- src/edge_core.wasm src/pb tests/vectors

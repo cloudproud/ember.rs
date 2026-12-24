@@ -12,7 +12,7 @@ Add the SDK to your service with Rust 1.88 or newer:
 
 ```toml
 [dependencies]
-ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.5.0", features = ["axum"] }
+ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.6.0", features = ["axum"] }
 ```
 
 The sealing module is embedded: builds need no protoc, CMake or downloads.
@@ -206,8 +206,20 @@ On shutdown, call `provider.shutdown()` before `ember.close`, so that the last s
 
 ## Redact values
 
-Passwords, tokens and other secret fields are replaced by `[redacted]` before anything is sealed. Two settings remove
-more, on Ember's own thread, before anything is hashed or sealed:
+Values under a secret name are replaced by `[redacted]` before anything is sealed, without any setting. In any case,
+a name is secret when it contains
+
+- `pass`, `pwd`, `secret`, `token`, `authorization`, `cookie`, `session`, `credential`, `signature`, `jwt`, `csrf`,
+  `xsrf`, `cvv` or `x-auth`;
+- `api key`, `private key`, `access key`, `signing key` or `encryption key`, written with `_`, `-` or nothing between;
+- the word `otp`, `totp`, `cvc` or `sig`, as in `otpCode` but not in `design`.
+
+This covers query, path and form fields, headers, JSON at any depth (`{"token":{"value":"…"}}` too) and the attributes
+of spans, their events and links, resources and scopes. Inside other values it covers the password of a URL,
+`name=value` with a secret name (`?token=…`, connection strings), secret fields of JSON in a string, and secret
+literals in the SQL of `db.query.text`.
+
+Two settings remove more, on Ember's own thread, before anything is hashed or sealed:
 
 | Environment | `Config` | Meaning |
 |---|---|---|
@@ -222,9 +234,29 @@ A rule is a path: `query.q`, `header.referer`, `path.id`, `body.user.email`, or 
 `*` matches any characters and `**.` any number of path segments. `!` keeps what a rule matches, also a secret field.
 The last matching rule wins. `docs/contract.md`, "Redaction", specifies the rules.
 
+Name what else is secret in your service. A field called `value` says nothing by itself and stays; name it by its path:
+
+```rust
+let config = ember::Config::from_env()?.redact("body.card.value, query.voucher, header.referer");
+```
+
+These stay unless a rule names them:
+
+- Secrets under other names, such as `auth`, `pin`, `code` or `card_number`, and pairs such as
+  `{"name":"password","value":"…"}` (`body.value`).
+- Secrets in text without their name before them, such as `Bearer …` in `event.exception.message`, or in the path of a
+  URL (`header.referer`, `span.url.full`, `span.url.path`).
+- Literals in SQL that no column name goes with, such as `INSERT INTO users VALUES ('…')` (`span.db.query.text`).
+- Text, XML and other bodies without fields. The rule `body` removes bodies entirely.
+
+Routes, operations, field names and span names are never redacted: keep secrets out of them. Without a matched route
+the operation holds the request's path as it is. A rule also removes the value from what the platform learns, so
+redact only what you need to.
+
 With an identity key, principals, actors and client addresses become keyed hashes before sealing, and headers that
 carry a client address are redacted. Ember never receives the key, so only you can tell whom a hash stands for:
-`printf %s user:42 | openssl dgst -sha256 -hmac "$KEY"`. A new key makes every identity new.
+`printf %s user:42 | openssl dgst -sha256 -hmac "$KEY"`. A new key makes every identity new. Without one they are sealed
+as they are, so set it when `Config::actor` reads a credential, such as an API key or a session cookie.
 
 `Config` takes precedence over the environment. An unusable identity key is an error at startup. Rules are checked in
 the background: with invalid ones the client logs an error and sends nothing, and the service keeps working.
@@ -273,9 +305,9 @@ It sends one synthetic request and waits until the platform accepts it.
 
 ## Development
 
-`make lint test` runs clippy for both runtimes, the contract vectors (connection keys, signatures, the HTTP mapping)
-and end-to-end tests against a local edge API that check registration, signatures, sealed evidence, redaction, retries
-and re-registration.
+`make lint test` runs clippy for both runtimes, the contract vectors (connection keys, signatures, the HTTP mapping,
+redaction) and end-to-end tests against a local edge API that check registration, signatures, sealed evidence,
+redaction, retries and re-registration.
 
 The embedded edge-core WebAssembly module, the generated protobuf types and the vectors come from the
 [Ember runtime](https://github.com/cloudproud/ember.runtime/releases) pinned by `runtime.version` and

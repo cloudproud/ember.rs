@@ -281,7 +281,7 @@ impl<B: Body> Body for ResponseBody<B> {
 }
 
 #[cfg(all(test, feature = "axum"))]
-mod tests {
+pub(crate) mod tests {
     use std::io::Write;
     use std::sync::Mutex;
 
@@ -323,7 +323,7 @@ mod tests {
     }
 
     /// The protojson of a vector's event.
-    fn event(v: &Value) -> pb::Event {
+    pub(crate) fn event(v: &Value) -> pb::Event {
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
         let b = |k: &str| v.get(k).and_then(Value::as_bool).unwrap_or(false);
         let parts = v["parts"]
@@ -336,7 +336,9 @@ mod tests {
                     Some("ENCODING_JSON") => pb::Encoding::Json,
                     Some("ENCODING_FORM") => pb::Encoding::Form,
                     Some("ENCODING_MULTIPART") => pb::Encoding::Multipart,
-                    None => pb::Encoding::Unspecified,
+                    Some("ENCODING_MYSQL") => pb::Encoding::Mysql,
+                    Some("ENCODING_POSTGRESQL") => pb::Encoding::Postgresql,
+                    None | Some("ENCODING_UNSPECIFIED") => pb::Encoding::Unspecified,
                     Some(e) => panic!("encoding {e}"),
                 };
                 let origin = match p.get("origin").and_then(Value::as_str) {

@@ -70,12 +70,14 @@ impl Actor {
     }
 
     /// The first value of the request header `name`, read as received: credential masking applies to the event's
-    /// header part only.
+    /// header part only, and only an identity key ([`Config::identity_key`](crate::Config::identity_key)) keeps the
+    /// value out of the sealed event. Set one when the header holds a credential.
     pub fn header(name: impl Into<String>) -> Actor {
         Actor(ActorKind::Header(name.into().to_ascii_lowercase()))
     }
 
-    /// The value of the request cookie `name`.
+    /// The value of the request cookie `name`, as received: set an identity key
+    /// ([`Config::identity_key`](crate::Config::identity_key)) when it holds a credential, such as a session id.
     pub fn cookie(name: impl Into<String>) -> Actor {
         Actor(ActorKind::Cookie(name.into()))
     }
