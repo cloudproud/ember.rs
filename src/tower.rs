@@ -298,7 +298,7 @@ pub(crate) mod tests {
 
     /// Collects what the client records.
     #[derive(Clone, Default)]
-    struct Recorder(Arc<Mutex<Vec<u8>>>);
+    pub(crate) struct Recorder(Arc<Mutex<Vec<u8>>>);
 
     impl Write for Recorder {
         fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
@@ -311,7 +311,7 @@ pub(crate) mod tests {
     }
 
     impl Recorder {
-        fn events(&self) -> Vec<pb::Event> {
+        pub(crate) fn events(&self) -> Vec<pb::Event> {
             let buf = self.0.lock().unwrap();
             let mut rest = buf.as_slice();
             let mut out = Vec::new();

@@ -38,6 +38,8 @@ mod otel;
 mod pb {
     include!("pb/ember.v1.rs");
 }
+#[cfg(all(test, feature = "axum", feature = "actix-web"))]
+mod operations;
 mod producer;
 mod redact;
 mod sign;
