@@ -272,6 +272,9 @@ tapped as the handler reads them. `X-Request-Id` is propagated, or generated and
 the response. Nothing else about a request changes. A handler that panics is captured with status 500, and the panic
 continues. A request the client abandons before the response starts produces no event.
 
+Events follow Ember's operation standard 1.0 with full capture: an operation is the method and the route template,
+including the prefix of `Router::nest` or `web::scope`. Without a matched route, the request path is the route.
+
 The background thread extracts observations, keyed hashes and redacted spans locally, seals the redacted records
 with the tenant's public key and sends them only as signed batches to `/v1/capture`. There is no plaintext
 fallback: a sealing failure drops the batch. The queue holds 8 MiB by default (`Config::queue_bytes`); a full queue
