@@ -50,7 +50,8 @@ pub struct InstanceRegistration {
     #[prost(string, tag = "6")]
     pub kind: ::prost::alloc::string::String,
     /// A `database_cluster` only: the server addresses services reach the cluster at, each normalized
-    /// (docs/contract.md, "Server addresses"); at most 16. The platform keeps only their keyed hashes.
+    /// (docs/contract.md, "Server addresses"); at most 1000, and no more than the tenant's limit. The platform keeps only
+    /// their keyed hashes.
     #[prost(string, repeated, tag = "7")]
     pub addresses: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
     /// What operators call the instance: 1-256 bytes without control characters; need not be unique.
@@ -169,6 +170,20 @@ pub struct Event {
     /// itself.
     #[prost(string, tag = "18")]
     pub target: ::prost::alloc::string::String,
+    /// `http` only: the span of the caller that sent the request (16 lowercase hex digits), from the same valid trace
+    /// context as `trace_id`; empty when the activity has a span of its own (`span_id`), which names its parent itself.
+    /// The caller chooses it: it relates nodes only where one of them stored that very span (ADR 0021, point 3).
+    #[prost(string, tag = "20")]
+    pub parent_span_id: ::prost::alloc::string::String,
+    /// `http` only: what the client's software shows of itself, as pairs that each group requests by themselves (ADR 0030;
+    /// docs/contract.md, "Client fingerprint"): `http.user_agent`, `http.headers`, `tls.ja4`, or a key of the service's own.
+    /// At most 32 count; a key is 1-64 of \[a-z0-9._-\] and occurs once, a value at most 1024 bytes. Not modeled; observations
+    /// carry the keys and the keyed hashes of the values.
+    #[prost(message, repeated, tag = "21")]
+    pub fingerprint: ::prost::alloc::vec::Vec<KeyValue>,
+    /// `http` only: microseconds from `ts` until the response was complete; 0 when unknown. Not modeled.
+    #[prost(uint64, tag = "22")]
+    pub duration_us: u64,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SpanTiming {
@@ -273,7 +288,7 @@ pub enum Encoding {
     /// multipart/*: not decoded; format `multipart`.
     Multipart = 4,
     /// One SQL statement in MariaDB's dialect as the server received it: literals become the statement's
-    /// fields, its template a field of its own, and an event without an operation takes the statement's verb and table
+    /// fields, its template a field of its own, and an event without an operation takes the statement's command and table
     /// (docs/contract.md, "SQL encoding").
     Mysql = 5,
     /// A complete invocation, with the server root implicit. `pairs` are in parent-before-child order;
@@ -314,6 +329,228 @@ impl Encoding {
         }
     }
 }
+/// What one hour taught, `traffic_windows.learned`. Amounts too small to change a limit are left out.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TrafficWindow {
+    /// What says what is usual: nothing of a caller that went beyond a limit.
+    #[prost(message, repeated, tag = "1")]
+    pub amounts: ::prost::alloc::vec::Vec<TrafficAmount>,
+    /// What went beyond a limit. It says nothing, until a person labels its deviation expected.
+    #[prost(message, repeated, tag = "2")]
+    pub beyond: ::prost::alloc::vec::Vec<TrafficAmount>,
+    /// What was within a limit only because of such a label, and says nothing without it.
+    #[prost(message, repeated, tag = "3")]
+    pub expected: ::prost::alloc::vec::Vec<TrafficAmount>,
+    /// What the service's requests consisted of.
+    #[prost(message, optional, tag = "4")]
+    pub mix: ::core::option::Option<ServiceMix>,
+    /// None of its requests named a caller: it says nothing of callers.
+    #[prost(bool, tag = "5")]
+    pub anonymous: bool,
+    /// Operations that who asked for what (`ServiceHour`) leaves out, those beyond what is followed counted as one.
+    #[prost(uint32, tag = "6")]
+    pub left_out: u32,
+    /// Who requested what, and how much clients tried; absent of an hour from before this was counted.
+    #[prost(message, optional, tag = "10")]
+    pub probes: ::core::option::Option<ProbeWindow>,
+}
+/// What one hour taught about operations and about clients that try them (ADR 0030).
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ProbeWindow {
+    /// At most 1024 operations: those with the lowest digests, ascending.
+    #[prost(message, repeated, tag = "1")]
+    pub operations: ::prost::alloc::vec::Vec<KnownOperation>,
+    /// The digest of the first operation left out, 16 bytes; empty when none was. Of it and those after it nothing is known.
+    #[prost(bytes = "vec", tag = "2")]
+    pub left_out: ::prost::alloc::vec::Vec<u8>,
+    /// PROBES of clients; `subject` says what names them: `caller`, or the key of a fingerprint.
+    #[prost(message, repeated, tag = "3")]
+    pub amounts: ::prost::alloc::vec::Vec<TrafficAmount>,
+    #[prost(message, repeated, tag = "4")]
+    pub beyond: ::prost::alloc::vec::Vec<TrafficAmount>,
+    #[prost(message, repeated, tag = "5")]
+    pub expected: ::prost::alloc::vec::Vec<TrafficAmount>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct KnownOperation {
+    /// 16 bytes.
+    #[prost(bytes = "vec", tag = "1")]
+    pub digest: ::prost::alloc::vec::Vec<u8>,
+    /// The lowest address hashes that requested it, at most 4, 16 bytes each.
+    #[prost(bytes = "vec", tag = "2")]
+    pub callers: ::prost::alloc::vec::Vec<u8>,
+}
+/// What the requests of an hour consisted of, whoever sent them; background jobs are no requests.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ServiceMix {
+    #[prost(uint32, tag = "1")]
+    pub requests: u32,
+    /// Of no handler, and of an operation. The rest named neither.
+    #[prost(uint32, tag = "2")]
+    pub unmatched: u32,
+    #[prost(uint32, tag = "3")]
+    pub matched: u32,
+    #[prost(message, repeated, tag = "4")]
+    pub outcomes: ::prost::alloc::vec::Vec<OutcomeRequests>,
+    /// The operations with the most requests, at most 256: their digests, 16 bytes each, the most requested first, and the
+    /// requests of each. What `matched` counts beyond them is of others.
+    #[prost(bytes = "vec", tag = "5")]
+    pub operations: ::prost::alloc::vec::Vec<u8>,
+    #[prost(uint32, repeated, tag = "6")]
+    pub operation_requests: ::prost::alloc::vec::Vec<u32>,
+    /// The kinds whose share went beyond every limit, and those within one only because a person expects them. The hour says
+    /// what is usual only while a person expects all of them.
+    #[prost(message, repeated, tag = "7")]
+    pub beyond: ::prost::alloc::vec::Vec<HeldKind>,
+    #[prost(message, repeated, tag = "8")]
+    pub expected: ::prost::alloc::vec::Vec<HeldKind>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OutcomeRequests {
+    #[prost(uint32, tag = "1")]
+    pub outcome: u32,
+    #[prost(uint32, tag = "2")]
+    pub requests: u32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct HeldKind {
+    /// `unmatched`, `rare` or the outcome.
+    #[prost(string, tag = "1")]
+    pub kind: ::prost::alloc::string::String,
+    /// Its requests; of `expected` at most as many as the share that is expected gives.
+    #[prost(uint32, tag = "2")]
+    pub requests: u32,
+}
+/// Who asked for what on one service within an hour, `service_hours.summary`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ServiceHour {
+    /// At most 256: those with the most callers.
+    #[prost(message, repeated, tag = "1")]
+    pub operations: ::prost::alloc::vec::Vec<OperationCallers>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OperationCallers {
+    /// Its text, or `unmatched`.
+    #[prost(string, tag = "1")]
+    pub operation: ::prost::alloc::string::String,
+    /// The first 8 bytes of the lowest hashes of its callers, ascending; at most 64.
+    #[prost(bytes = "vec", tag = "2")]
+    pub callers: ::prost::alloc::vec::Vec<u8>,
+    /// There were more.
+    #[prost(bool, tag = "3")]
+    pub more: bool,
+}
+/// What the services of a tenant were asked for within 6 hours, `tenant_windows.amounts`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TenantWindow {
+    /// Of the 6 hours, those in which a service of the tenant had a request that named a caller.
+    #[prost(uint32, tag = "1")]
+    pub hours: u32,
+    /// At most 1024: those with the most visitors.
+    #[prost(message, repeated, tag = "2")]
+    pub operations: ::prost::alloc::vec::Vec<OperationVisitors>,
+    /// The most visitors of an operation that was left out.
+    #[prost(uint32, tag = "3")]
+    pub more: u32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct OperationVisitors {
+    #[prost(string, tag = "1")]
+    pub operation: ::prost::alloc::string::String,
+    #[prost(uint32, tag = "2")]
+    pub visitors: u32,
+    /// It went beyond its limit, as part of the finding that began in this hour (since the Unix epoch).
+    #[prost(int64, optional, tag = "3")]
+    pub since: ::core::option::Option<i64>,
+    /// It is within its limit only because a person expects it, and counts as this many towards what is expected.
+    #[prost(uint32, optional, tag = "4")]
+    pub expected: ::core::option::Option<u32>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TrafficAmount {
+    #[prost(enumeration = "TrafficMeasure", tag = "1")]
+    pub measure: i32,
+    /// The operation's text or the outcome; empty for a caller's totals.
+    #[prost(string, tag = "2")]
+    pub subject: ::prost::alloc::string::String,
+    /// The callers with the largest amounts, the largest first; at most 8 of `amounts`. Empty for CALLERS.
+    #[prost(message, repeated, tag = "3")]
+    pub callers: ::prost::alloc::vec::Vec<TrafficCaller>,
+    /// Of CALLERS: how many there were.
+    #[prost(uint32, tag = "4")]
+    pub distinct: u32,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TrafficCaller {
+    /// The keyed hash of its address (`Observation.client_address_hash`), 16 bytes.
+    #[prost(bytes = "vec", tag = "1")]
+    pub caller: ::prost::alloc::vec::Vec<u8>,
+    #[prost(uint32, tag = "2")]
+    pub amount: u32,
+}
+/// What is measured of the requests of a service, or of all services of a tenant (ADR 0027, ADR 0029; docs/contract.md,
+/// "Traffic" and "Traffic of a tenant").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum TrafficMeasure {
+    Unspecified = 0,
+    /// Of one caller: its requests, and the different operations it requested.
+    Requests = 1,
+    Operations = 2,
+    /// Of one caller: its requests of one operation, and those answered with one outcome.
+    RequestsOfOperation = 3,
+    RequestsWithOutcome = 4,
+    /// Of one operation: the different callers that requested it.
+    Callers = 5,
+    /// Of the service, among all its requests: those it had no handler for, those answered with one outcome, and those of
+    /// operations that are rare there.
+    UnmatchedShare = 6,
+    OutcomeShare = 7,
+    RareShare = 8,
+    /// Of one operation on all services of a tenant: the different pairs of a service and a caller that requested it.
+    Visitors = 9,
+    /// Of one client, by its address or by one value of its fingerprint: the different operations it tried that hardly anyone
+    /// else requests (ADR 0030).
+    Probes = 10,
+}
+impl TrafficMeasure {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "TRAFFIC_MEASURE_UNSPECIFIED",
+            Self::Requests => "TRAFFIC_MEASURE_REQUESTS",
+            Self::Operations => "TRAFFIC_MEASURE_OPERATIONS",
+            Self::RequestsOfOperation => "TRAFFIC_MEASURE_REQUESTS_OF_OPERATION",
+            Self::RequestsWithOutcome => "TRAFFIC_MEASURE_REQUESTS_WITH_OUTCOME",
+            Self::Callers => "TRAFFIC_MEASURE_CALLERS",
+            Self::UnmatchedShare => "TRAFFIC_MEASURE_UNMATCHED_SHARE",
+            Self::OutcomeShare => "TRAFFIC_MEASURE_OUTCOME_SHARE",
+            Self::RareShare => "TRAFFIC_MEASURE_RARE_SHARE",
+            Self::Visitors => "TRAFFIC_MEASURE_VISITORS",
+            Self::Probes => "TRAFFIC_MEASURE_PROBES",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "TRAFFIC_MEASURE_UNSPECIFIED" => Some(Self::Unspecified),
+            "TRAFFIC_MEASURE_REQUESTS" => Some(Self::Requests),
+            "TRAFFIC_MEASURE_OPERATIONS" => Some(Self::Operations),
+            "TRAFFIC_MEASURE_REQUESTS_OF_OPERATION" => Some(Self::RequestsOfOperation),
+            "TRAFFIC_MEASURE_REQUESTS_WITH_OUTCOME" => Some(Self::RequestsWithOutcome),
+            "TRAFFIC_MEASURE_CALLERS" => Some(Self::Callers),
+            "TRAFFIC_MEASURE_UNMATCHED_SHARE" => Some(Self::UnmatchedShare),
+            "TRAFFIC_MEASURE_OUTCOME_SHARE" => Some(Self::OutcomeShare),
+            "TRAFFIC_MEASURE_RARE_SHARE" => Some(Self::RareShare),
+            "TRAFFIC_MEASURE_VISITORS" => Some(Self::Visitors),
+            "TRAFFIC_MEASURE_PROBES" => Some(Self::Probes),
+            _ => None,
+        }
+    }
+}
 /// Analysis of one event. A direct investigation holds one finding and needs no profile.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Report {
@@ -347,8 +584,8 @@ pub struct Report {
     /// Key of every hash: the observation's, which is the profile's when one is loaded.
     #[prost(string, tag = "12")]
     pub hash_key_id: ::prost::alloc::string::String,
-    /// Keyed hashes of `Event.client_address` and `Event.principal` (docs/contract.md); empty when the event has
-    /// none. Equal hashes mean the same client within the tenant and key.
+    /// Keyed hashes of `Event.client_address`, or of a trace the client its root span names, and `Event.principal`
+    /// (docs/contract.md); empty when there is none. Equal hashes mean the same client within the tenant and key.
     #[prost(string, tag = "13")]
     pub client_address_hash: ::prost::alloc::string::String,
     #[prost(string, tag = "14")]
@@ -399,7 +636,7 @@ pub struct Finding {
     /// What was expected, per detector.
     #[prost(
         oneof = "finding::Evidence",
-        tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21"
+        tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25"
     )]
     pub evidence: ::core::option::Option<finding::Evidence>,
 }
@@ -432,7 +669,114 @@ pub mod finding {
         Text(super::TextEvidence),
         #[prost(message, tag = "21")]
         Investigation(super::InvestigationEvidence),
+        #[prost(message, tag = "24")]
+        Sequence(super::SequenceEvidence),
+        #[prost(message, tag = "25")]
+        Traffic(super::TrafficEvidence),
     }
+}
+/// How much was too much in one hour, or in 6 hours for VISITORS. The amount is that of the last time it was reported: when
+/// it passed the limit, went twice as far beyond it, or the hour closed. The enclosing report is of the last request counted
+/// in it by then.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct TrafficEvidence {
+    #[prost(enumeration = "TrafficMeasure", tag = "1")]
+    pub measure: i32,
+    /// The operation's text or the outcome counted; empty for a caller's totals.
+    #[prost(string, tag = "2")]
+    pub subject: ::prost::alloc::string::String,
+    #[prost(uint32, tag = "3")]
+    pub observed: u32,
+    /// What 3 other callers (or 3 earlier hours, for CALLERS) reached, and what the caller itself reached in 3 earlier
+    /// hours. Absent when it is too small to matter, and for a share. For VISITORS the mean of earlier windows.
+    #[prost(uint32, optional, tag = "4")]
+    pub usual: ::core::option::Option<u32>,
+    #[prost(uint32, optional, tag = "5")]
+    pub own_usual: ::core::option::Option<u32>,
+    /// More than this is reported.
+    #[prost(uint32, tag = "6")]
+    pub limit: u32,
+    /// The hour's start in Unix seconds of receipt.
+    #[prost(int64, tag = "7")]
+    pub window_start: i64,
+    /// The caller's requests and different operations in the hour so far, or for a share the requests of the service, for
+    /// OUTCOME_SHARE those that a handler took; 0 for CALLERS and VISITORS.
+    #[prost(uint32, tag = "8")]
+    pub requests: u32,
+    #[prost(uint32, tag = "9")]
+    pub operations: u32,
+    /// A person expected this caller, or this operation's callers, in an earlier hour, and it went beyond that. So for a
+    /// kind of request and an operation's visitors.
+    #[prost(bool, tag = "10")]
+    pub expected: bool,
+    /// Of a share: `observed` among `requests`, and what is usual of it.
+    #[prost(double, tag = "11")]
+    pub share: f64,
+    #[prost(double, tag = "12")]
+    pub usual_share: f64,
+    /// Of a share: the operations that grew most, at most 5; of RARE_SHARE only rare ones.
+    #[prost(message, repeated, tag = "13")]
+    pub grown: ::prost::alloc::vec::Vec<OperationGrowth>,
+    /// Of VISITORS: the services that had one, those of the report's own service, the length of the window, and the finding
+    /// of the tenant, which the reports of its services share. Which services they are is not said.
+    #[prost(uint32, tag = "14")]
+    pub services: u32,
+    #[prost(uint32, tag = "15")]
+    pub own_visitors: u32,
+    #[prost(uint32, tag = "16")]
+    pub window_seconds: u32,
+    #[prost(string, tag = "17")]
+    pub campaign: ::prost::alloc::string::String,
+    /// Of PROBES: how many of the operations were refused, how many addresses the client had, and the text of at most 8 of
+    /// the operations, the refused ones first.
+    #[prost(uint32, tag = "20")]
+    pub refused: u32,
+    #[prost(uint32, tag = "21")]
+    pub addresses: u32,
+    #[prost(string, repeated, tag = "22")]
+    pub tried: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// An operation whose requests grew beyond its usual share.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct OperationGrowth {
+    #[prost(string, tag = "1")]
+    pub operation: ::prost::alloc::string::String,
+    #[prost(uint32, tag = "2")]
+    pub requests: u32,
+    #[prost(double, tag = "3")]
+    pub usual_share: f64,
+}
+/// The enclosing report is the later request's.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SequenceEvidence {
+    #[prost(enumeration = "SequenceSubject", tag = "1")]
+    pub subject: i32,
+    /// The text of the previous request's operation.
+    #[prost(string, tag = "2")]
+    pub previous_operation: ::prost::alloc::string::String,
+    /// The previous request's `request_hash`, which finds it within the node.
+    #[prost(string, tag = "3")]
+    pub previous_request_hash: ::prost::alloc::string::String,
+    /// Both requests named the same resource (`ember.resource`). False also when either named none.
+    #[prost(bool, tag = "4")]
+    pub same_resource: bool,
+    /// From the end of the previous request to the start of this one, on the service's clocks; absent when unknown.
+    #[prost(uint64, optional, tag = "5")]
+    pub gap_us: ::core::option::Option<u64>,
+    /// How far the gap may be off, for two instances' clocks.
+    #[prost(uint64, tag = "6")]
+    pub uncertainty_us: u64,
+    /// The shortest gap usual for this transition; absent when timing is not what deviates or not known.
+    #[prost(uint64, optional, tag = "7")]
+    pub expected_gap_us: ::core::option::Option<u64>,
+    /// Different users or sessions seen after the previous operation, and those that made this transition; counted up to a cap.
+    #[prost(uint32, tag = "8")]
+    pub subjects: u32,
+    #[prost(uint32, tag = "9")]
+    pub transition_subjects: u32,
+    /// The operations that usually follow the previous one, the most frequent first; at most 3.
+    #[prost(string, repeated, tag = "10")]
+    pub usual_next: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// The reason names the observed relationship, not an authorization decision.
 /// The enclosing report supplies the source, operation, request hash and profile version.
@@ -683,6 +1027,30 @@ pub enum Detector {
     UnlikelyText = 13,
     /// A candidate for intent review, not a verdict or a proposed change to a profile.
     Investigation = 14,
+    /// The next three compare one user's (or session's) consecutive requests with what the node's other users and sessions
+    /// did (ADR 0024), not with a profile. `Finding.key` is the previous request's operation.
+    /// An operation that hardly ever follows the previous one.
+    RareTransition = 15,
+    /// An operation sooner after the previous one than it ever usually comes.
+    FastTransition = 16,
+    /// A resource deleted sooner after its change than the node's users usually do.
+    FastUpdateDelete = 17,
+    /// The next two compare an hour of the service's requests with its earlier hours (ADR 0027), not with a profile.
+    /// One caller did far more than other callers do in an hour, and than it usually does itself. `Finding.key` is
+    /// `caller` and `Finding.observed_hash` the caller's address hash.
+    CallerVolume = 18,
+    /// Far more different callers requested one operation than in an ordinary hour. `Finding.key` is `callers`.
+    OperationCallers = 19,
+    /// Requests of one kind made up a far larger share of the service's requests in an hour than they usually do (ADR 0029).
+    /// `Finding.key` is the kind: `unmatched`, `rare` or the outcome.
+    ServiceMix = 20,
+    /// Far more visitors requested one operation on the services of the tenant within 6 hours than usual (ADR 0029).
+    /// `Finding.key` is `visitors`.
+    TenantVisitors = 21,
+    /// One client tried operations within an hour that hardly anyone else requests, and several were refused (ADR 0030).
+    /// `Finding.key` says what names the client: `caller` for its address, or the key of its fingerprint;
+    /// `Finding.observed_hash` is the hash of that value.
+    ClientProbe = 22,
 }
 impl Detector {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -706,6 +1074,14 @@ impl Detector {
             Self::UnseenShape => "DETECTOR_UNSEEN_SHAPE",
             Self::UnlikelyText => "DETECTOR_UNLIKELY_TEXT",
             Self::Investigation => "DETECTOR_INVESTIGATION",
+            Self::RareTransition => "DETECTOR_RARE_TRANSITION",
+            Self::FastTransition => "DETECTOR_FAST_TRANSITION",
+            Self::FastUpdateDelete => "DETECTOR_FAST_UPDATE_DELETE",
+            Self::CallerVolume => "DETECTOR_CALLER_VOLUME",
+            Self::OperationCallers => "DETECTOR_OPERATION_CALLERS",
+            Self::ServiceMix => "DETECTOR_SERVICE_MIX",
+            Self::TenantVisitors => "DETECTOR_TENANT_VISITORS",
+            Self::ClientProbe => "DETECTOR_CLIENT_PROBE",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -726,6 +1102,14 @@ impl Detector {
             "DETECTOR_UNSEEN_SHAPE" => Some(Self::UnseenShape),
             "DETECTOR_UNLIKELY_TEXT" => Some(Self::UnlikelyText),
             "DETECTOR_INVESTIGATION" => Some(Self::Investigation),
+            "DETECTOR_RARE_TRANSITION" => Some(Self::RareTransition),
+            "DETECTOR_FAST_TRANSITION" => Some(Self::FastTransition),
+            "DETECTOR_FAST_UPDATE_DELETE" => Some(Self::FastUpdateDelete),
+            "DETECTOR_CALLER_VOLUME" => Some(Self::CallerVolume),
+            "DETECTOR_OPERATION_CALLERS" => Some(Self::OperationCallers),
+            "DETECTOR_SERVICE_MIX" => Some(Self::ServiceMix),
+            "DETECTOR_TENANT_VISITORS" => Some(Self::TenantVisitors),
+            "DETECTOR_CLIENT_PROBE" => Some(Self::ClientProbe),
             _ => None,
         }
     }
@@ -808,6 +1192,38 @@ impl ValueType {
             "VALUE_TYPE_NULL" => Some(Self::Null),
             "VALUE_TYPE_OBJECT" => Some(Self::Object),
             "VALUE_TYPE_ARRAY" => Some(Self::Array),
+            _ => None,
+        }
+    }
+}
+/// Whose consecutive requests they are. The report names nobody: no identity and no hash of one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum SequenceSubject {
+    Unspecified = 0,
+    /// A user the service authenticated.
+    User = 1,
+    /// A session the service named, whose user is not known.
+    Session = 2,
+}
+impl SequenceSubject {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "SEQUENCE_SUBJECT_UNSPECIFIED",
+            Self::User => "SEQUENCE_SUBJECT_USER",
+            Self::Session => "SEQUENCE_SUBJECT_SESSION",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "SEQUENCE_SUBJECT_UNSPECIFIED" => Some(Self::Unspecified),
+            "SEQUENCE_SUBJECT_USER" => Some(Self::User),
+            "SEQUENCE_SUBJECT_SESSION" => Some(Self::Session),
             _ => None,
         }
     }
@@ -940,7 +1356,7 @@ pub struct Observation {
     pub trace_sampled: bool,
     /// Keyed hashes of `Event.request`, `Event.principal`, `Event.client_address` and `Event.actor` under the domains
     /// `#request`, `#principal`, `#client_address` and `#actor` (docs/contract.md, "Hashing"); empty when the event
-    /// carries none.
+    /// carries none. Of a `trace` observation, `client_address_hash` is its root span's.
     #[prost(string, tag = "11")]
     pub request_hash: ::prost::alloc::string::String,
     #[prost(string, tag = "12")]
@@ -966,6 +1382,23 @@ pub struct Observation {
     /// A `trace` observation only: the invocation's projected tree.
     #[prost(message, optional, tag = "19")]
     pub trace: ::core::option::Option<TraceTree>,
+    /// `Event.parent_span_id` of an `http` event without a span of its own, when it and `trace_id` are well-formed.
+    #[prost(string, tag = "21")]
+    pub parent_span_id: ::prost::alloc::string::String,
+    /// `Event.fingerprint` of an `http` event, or of a `trace` observation its root span's; by key.
+    #[prost(message, repeated, tag = "22")]
+    pub fingerprint: ::prost::alloc::vec::Vec<ClientTrait>,
+    /// `Event.duration_us` of an `http` event; 0 when unknown or longer than a day.
+    #[prost(uint64, tag = "23")]
+    pub duration_us: u64,
+}
+/// One pair of a client's fingerprint: the readable key, and the value keyed under `#fingerprint.` and the key.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ClientTrait {
+    #[prost(string, tag = "1")]
+    pub key: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub hash: ::prost::alloc::string::String,
 }
 /// Features of one scope, in extraction order.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1150,6 +1583,24 @@ pub struct RedactedSpan {
     /// [A-Za-z0-9_./{}:*$[]() -] without `://`; empty otherwise. For people: detection reads `name_hash`.
     #[prost(string, tag = "25")]
     pub name: ::prost::alloc::string::String,
+    /// A SERVER span's user as the service authenticated it (`enduser.id` or `user.id`), keyed under `#principal` like
+    /// `Observation.principal_hash`; empty when the span names none, or two that differ, or a redacted one.
+    #[prost(string, tag = "26")]
+    pub principal_hash: ::prost::alloc::string::String,
+    /// A SERVER span's session pseudonym (`ember.session`: 64 lowercase hex digits, never the credential), keyed under
+    /// `#session`; empty otherwise.
+    #[prost(string, tag = "27")]
+    pub session_hash: ::prost::alloc::string::String,
+    /// A SERVER span's client (`client.address` or `http.client_ip`), in the form an event names it, keyed under
+    /// `#client_address` like `Observation.client_address_hash`; empty when the span names none, two that differ, a
+    /// redacted one or one that is no IP address or the operator's pseudonym of one. A socket peer never counts: it may be
+    /// a proxy.
+    #[prost(string, tag = "28")]
+    pub client_address_hash: ::prost::alloc::string::String,
+    /// A SERVER span's fingerprint of its client: the attributes `ember.fingerprint.KEY`, and `user_agent.original` as
+    /// `http.user_agent`; by key, as an event's.
+    #[prost(message, repeated, tag = "29")]
+    pub fingerprint: ::prost::alloc::vec::Vec<ClientTrait>,
 }
 /// An attribute: readable key and either a readable `value` (docs/contract.md, "Redacted spans": the route, the method,
 /// the client selectors, `ember.job` and validated response measurements of a span, `service.name` of a resource) or a

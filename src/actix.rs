@@ -84,6 +84,9 @@ where
                 query: (!query.is_empty()).then_some(query),
                 authority: req.uri().authority().map(|a| a.as_str()),
                 headers: req.headers().iter().map(|(n, v)| (n.as_str(), v.as_bytes())),
+                // actix-web keeps headers in a hash map.
+                header_order: false,
+                ja4: None,
                 peer: req.peer_addr(),
                 route: route.as_deref(),
                 body: has_body,
@@ -300,6 +303,40 @@ mod tests {
         let ev = crate::pb::Event::decode_length_delimited(&mut rest).unwrap();
         assert_eq!(crate::http::operation_text(&ev), "method=GET route=/nope");
         assert!(ev.unmatched);
+    }
+
+    #[cfg(feature = "axum")]
+    #[actix_rt::test]
+    async fn fingerprint_vectors() {
+        use crate::tower::tests::{expected_fingerprint, fingerprint_client};
+
+        let vectors: serde_json::Value = serde_json::from_str(include_str!("../tests/vectors/fingerprint.json")).unwrap();
+        for v in vectors["vectors"].as_array().unwrap() {
+            let rec = std::sync::Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
+            let client = fingerprint_client(v, W(rec.clone()));
+            let set = v["set"].clone();
+            let handler = move || {
+                let set = set.clone();
+                async move {
+                    for pair in set.as_array().into_iter().flatten() {
+                        crate::set_fingerprint(pair[0].as_str().unwrap(), pair[1].as_str().unwrap());
+                    }
+                    "ok"
+                }
+            };
+            let app = test::init_service(App::new().wrap(client.actix()).route("/", web::get().to(handler))).await;
+            let mut req = test::TestRequest::get().uri("/").peer_addr("10.0.0.1:1234".parse().unwrap());
+            for h in v["headers"].as_array().unwrap() {
+                req = req.append_header((h[0].as_str().unwrap(), h[1].as_str().unwrap()));
+            }
+            drop(test::call_service(&app, req.to_request()).await);
+            let buf = rec.lock().unwrap().clone();
+            let ev = crate::pb::Event::decode_length_delimited(buf.as_slice()).unwrap();
+            let mut got = ev.fingerprint;
+            got.sort_by(|a, b| a.key.cmp(&b.key));
+            assert_eq!(got, expected_fingerprint(v, false), "{}", v["name"]);
+            assert!(ev.duration_us > 0);
+        }
     }
 
     #[cfg(feature = "opentelemetry")]

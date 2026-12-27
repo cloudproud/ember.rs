@@ -102,6 +102,7 @@
       "event": {
         "id": "req-4",
         "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "parent_span_id": "00f067aa0ba902b7",
         "trace_sampled": true,
         "source": "http",
         "client_address": "192.0.2.1",
@@ -199,6 +200,7 @@
       "event": {
         "id": "req-7",
         "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "parent_span_id": "00f067aa0ba902b7",
         "source": "http",
         "client_address": "203.0.113.5",
         "operation": [{"key": "method", "value": "GET"}, {"key": "route", "value": "/api/products"}],

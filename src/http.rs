@@ -9,7 +9,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::pin::pin;
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use crate::{Client, Prefix, pb};
 
@@ -17,6 +17,17 @@ use crate::{Client, Prefix, pb};
 const SOURCE: &str = "http";
 /// Caps `Event.actor`; a longer value is cut at a UTF-8 boundary.
 const MAX_ACTOR: usize = 256;
+/// Bounds of `Event.fingerprint` (docs/contract.md, "Client fingerprint").
+const MAX_TRAITS: usize = 32;
+const MAX_TRAIT_KEY: usize = 64;
+const MAX_TRAIT_VALUE: usize = 1024;
+/// Headers that `http.headers` leaves out, by name and by prefix: they change between requests of one client, or a proxy
+/// adds them.
+const LEFT_OUT: [&str; 12] = [
+    "authorization", "b3", "baggage", "cookie", "forwarded", "origin", "range", "referer", "traceparent", "tracestate",
+    "true-client-ip", "via",
+];
+const LEFT_OUT_PREFIXES: [&str; 9] = [":", "cdn-", "cf-", "cloudfront-", "content-", "fastly-", "fly-", "if-", "x-"];
 
 tokio::task_local! {
     static REQUEST: Arc<State>;
@@ -36,6 +47,15 @@ pub fn set_principal(principal: impl Into<String>) {
 /// nothing.
 pub fn set_actor(actor: impl Into<String>) {
     let _ = REQUEST.try_with(|s| *lock(&s.actor) = Some(actor.into()));
+}
+
+/// Adds a pair to what the current request's event says of the client's software (docs/contract.md, "Client
+/// fingerprint"), such as `app.version`, or replaces one the SDK sends. The platform groups requests by the keyed hash of
+/// each value and reads the key. Never name a person or a session: many clients share a fingerprint. A key is 1-64 of
+/// `[a-z0-9._-]` and not `caller`, a value 1-1024 bytes; another pair is dropped, and so are those beyond 32. Call it in
+/// the request's task; the last call of a key wins. Elsewhere it does nothing.
+pub fn set_fingerprint(key: &str, value: &str) {
+    let _ = REQUEST.try_with(|s| s.set_fingerprint(key, value));
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -149,6 +169,7 @@ impl RequestInfo<'_> {
 pub(crate) struct State {
     principal: Mutex<Option<String>>,
     actor: Mutex<Option<String>>,
+    fingerprint: Mutex<Vec<pb::KeyValue>>,
     body: Mutex<Tap>,
 }
 
@@ -168,6 +189,9 @@ pub struct Exchange {
     client: Client,
     pub(crate) state: Arc<State>,
     start: SystemTime,
+    /// `start` on the monotonic clock, and the response's end when it precedes [`Exchange::finish`].
+    started: Instant,
+    ended: Option<Instant>,
     id: String,
     method: String,
     raw_path: String,
@@ -180,6 +204,8 @@ pub struct Exchange {
     received_actor: String,
     trace_id: String,
     span_id: String,
+    /// The caller's span, while the request has none of its own.
+    parent_span_id: String,
     sampled: bool,
     route: Option<String>,
     body_encoding: pb::Encoding,
@@ -198,8 +224,13 @@ pub struct RequestHead<'a, H> {
     pub query: Option<&'a str>,
     /// The URI's authority, for HTTP/2 requests, which carry no `Host` header.
     pub authority: Option<&'a str>,
-    /// Every header pair, in the order received.
+    /// Every header pair, in the order received if `header_order`.
     pub headers: H,
+    /// Whether the server keeps the order of `headers`, by which the platform tells clients apart.
+    pub header_order: bool,
+    /// The JA4 digest of the client's TLS handshake, when the server itself saw it. Without one,
+    /// [`Config::ja4_header`](crate::Config::ja4_header) applies.
+    pub ja4: Option<&'a str>,
     /// The address of the connection's other end; [`Config::trusted_proxies`](crate::Config::trusted_proxies) applies.
     pub peer: Option<SocketAddr>,
     /// The matched route template, such as `/orders/{id}` or `/files/{*rest}`.
@@ -230,12 +261,18 @@ impl Exchange {
     pub fn set_span(&mut self, trace_id: [u8; 16], span_id: [u8; 8]) {
         self.trace_id = format!("{:032x}", u128::from_be_bytes(trace_id));
         self.span_id = format!("{:016x}", u64::from_be_bytes(span_id));
+        self.parent_span_id = String::new();
         self.sampled = true;
     }
 
     /// The matched route template as the event's operation names it: what the request's span carries as `http.route`.
     pub fn route(&self) -> Option<&str> {
         self.route.as_deref().map(|r| r.strip_suffix("{$}").unwrap_or(r))
+    }
+
+    /// Ends the request's duration now, for a response that was complete before [`Exchange::finish`] is called.
+    pub fn end(&mut self) {
+        self.ended = Some(Instant::now());
     }
 
     /// Queues the event with the final status and the number of response body bytes.
@@ -252,8 +289,13 @@ impl Exchange {
         let settings = client.settings();
         let mut raw_headers = Vec::new();
         let mut headers = Vec::new();
+        let ja4_header = settings.ja4_header.as_ref().map_or("", |n| n.as_str());
+        let mut order = head.header_order.then(String::new);
         for (name, value) in head.headers {
             let name = name.to_ascii_lowercase();
+            if name != ja4_header {
+                add_name(&mut order, &name);
+            }
             let shown = if name == "authorization" || name == "cookie" {
                 value.len().to_string()
             } else {
@@ -268,14 +310,26 @@ impl Exchange {
             headers.push(pb::KeyValue { key: "host".into(), value: valid_utf8(a.as_bytes()).into_owned() });
         }
         headers.sort_by(|a, b| a.key.cmp(&b.key));
+        let ja4 = head.ja4.or_else(|| {
+            let mut values = raw_headers.iter().filter(|(n, _)| n == ja4_header).map(|(_, v)| v.as_str());
+            let trusted = head.peer.is_some_and(|p| trusts(&settings.trusted_proxies, crate::instance::canonical_ip(p.ip())));
+            values.next().filter(|_| trusted && values.next().is_none())
+        });
+        let fingerprint = [("http.headers", order.as_deref()), ("tls.ja4", ja4.filter(|v| is_ja4(v)))]
+            .into_iter()
+            .filter_map(|(k, v)| Some(pb::KeyValue { key: k.into(), value: v.filter(|v| !v.is_empty())?.into() }))
+            .collect();
         let mut x = Exchange {
             client: client.clone(),
             state: Arc::new(State {
                 principal: Mutex::new(None),
                 actor: Mutex::new(None),
+                fingerprint: Mutex::new(fingerprint),
                 body: Mutex::new(Tap::default()),
             }),
             start: SystemTime::now(),
+            started: Instant::now(),
+            ended: None,
             id: String::new(),
             method: valid_utf8(head.method.as_bytes()).to_uppercase(),
             raw_path: head.path.to_owned(),
@@ -287,6 +341,7 @@ impl Exchange {
             received_actor: String::new(),
             trace_id: String::new(),
             span_id: String::new(),
+            parent_span_id: String::new(),
             sampled: false,
             route: head.route.map(normalize_route),
             body_encoding: pb::Encoding::Unspecified,
@@ -298,8 +353,8 @@ impl Exchange {
         x.body_encoding = body_encoding(x.raw_header("content-type").unwrap_or(""));
         x.client_address = client_address(head.peer, &x.raw_headers, &settings.trusted_proxies);
         // The header names the caller's span, not this request's.
-        if let Some((trace, sampled)) = x.raw_header("traceparent").and_then(trace_parent) {
-            (x.trace_id, x.sampled) = (trace, sampled);
+        if let Some((trace, parent, sampled)) = x.raw_header("traceparent").and_then(trace_parent) {
+            (x.trace_id, x.parent_span_id, x.sampled) = (trace, parent, sampled);
         }
         x.join_span();
         x.received_actor = match &settings.actor.0 {
@@ -356,6 +411,7 @@ impl Exchange {
                 return;
             }
             (self.trace_id, self.span_id, self.sampled) = (sc.trace_id().to_string(), span_id, sc.is_sampled());
+            self.parent_span_id = String::new();
             self.set_span_route();
         }
     }
@@ -409,6 +465,7 @@ impl Exchange {
     /// Completes the exchange with the final status and the response body bytes written. `params` are the route's
     /// bound path parameters when the framework reports them; else they are read from the route template.
     pub(crate) fn complete(self, status: u16, size: u64, params: Option<Vec<pb::KeyValue>>) {
+        let duration = self.ended.unwrap_or_else(Instant::now) - self.started;
         let status = if status == 0 { 200 } else { status };
         // An authority-form target has no path, which means `/`.
         let route = self.route().unwrap_or(if self.path.is_empty() { "/" } else { &self.path });
@@ -425,6 +482,7 @@ impl Exchange {
             body.truncated = size > self.limit as u64;
             body.data = tap.prefix[..tap.prefix.len().min(self.limit)].to_vec();
         }
+        let fingerprint = std::mem::take(&mut *lock(&self.state.fingerprint));
         let principal = lock(&self.state.principal).take().map(|p| valid_utf8(p.as_bytes()).into_owned());
         let actor = match lock(&self.state.actor).take() {
             Some(a) => a,
@@ -450,6 +508,7 @@ impl Exchange {
             ts: self.start.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64),
             trace_id: self.trace_id,
             span_id: self.span_id,
+            parent_span_id: self.parent_span_id,
             trace_sampled: self.sampled,
             source: SOURCE.into(),
             operation,
@@ -465,6 +524,8 @@ impl Exchange {
             client_address: self.client_address,
             principal: principal.unwrap_or_default(),
             actor: cap_actor(&actor),
+            fingerprint,
+            duration_us: duration.as_micros() as u64,
             ..Default::default()
         };
         self.client.capture(ev);
@@ -478,6 +539,22 @@ pub(crate) fn operation_text(ev: &pb::Event) -> String {
 }
 
 impl State {
+    fn set_fingerprint(&self, key: &str, value: &str) {
+        let valid = (1..=MAX_TRAIT_KEY).contains(&key.len())
+            && key != "caller"
+            && key.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'.' | b'_' | b'-'))
+            && (1..=MAX_TRAIT_VALUE).contains(&value.len());
+        if !valid {
+            return;
+        }
+        let mut pairs = lock(&self.fingerprint);
+        if let Some(pair) = pairs.iter_mut().find(|p| p.key == key) {
+            pair.value = value.into();
+        } else if pairs.len() < MAX_TRAITS {
+            pairs.push(pb::KeyValue { key: key.into(), value: value.into() });
+        }
+    }
+
     /// Taps request body bytes as the handler (or the adapter's prefetch) reads them.
     pub(crate) fn tap(&self, chunk: &[u8], limit: usize) {
         let mut t = lock(&self.body);
@@ -575,8 +652,38 @@ fn body_encoding(content_type: &str) -> pb::Encoding {
     }
 }
 
-/// The trace id and sampled flag of a W3C `traceparent` (`00-<32 hex>-<16 hex>-<2 hex>`).
-fn trace_parent(v: &str) -> Option<(String, bool)> {
+/// Appends a header's name to `order`, once, unless `http.headers` leaves it out. An order that grows beyond what a
+/// fingerprint's value may hold is none.
+fn add_name(order: &mut Option<String>, name: &str) {
+    let Some(names) = order else { return };
+    if LEFT_OUT.contains(&name)
+        || LEFT_OUT_PREFIXES.iter().any(|p| name.starts_with(p))
+        || names.split(',').any(|n| n == name)
+    {
+        return;
+    }
+    if names.len() + 1 + name.len() > MAX_TRAIT_VALUE {
+        *order = None;
+        return;
+    }
+    if !names.is_empty() {
+        names.push(',');
+    }
+    names.push_str(name);
+}
+
+/// Whether `v` is a JA4 digest: `[a-z0-9]{10}_[0-9a-f]{12}_[0-9a-f]{12}`.
+fn is_ja4(v: &str) -> bool {
+    v.len() == 36
+        && v.bytes().enumerate().all(|(i, c)| match i {
+            10 | 23 => c == b'_',
+            0..10 => c.is_ascii_lowercase() || c.is_ascii_digit(),
+            _ => matches!(c, b'0'..=b'9' | b'a'..=b'f'),
+        })
+}
+
+/// The trace id, the caller's span id and the sampled flag of a W3C `traceparent` (`00-<32 hex>-<16 hex>-<2 hex>`).
+fn trace_parent(v: &str) -> Option<(String, String, bool)> {
     let f: Vec<&str> = v.trim().split('-').collect();
     let hex = |s: &str| s.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c));
     if f.len() < 4 || f[0].len() != 2 || f[0] == "ff" || f[1].len() != 32 || f[2].len() != 16 || f[3].len() != 2 {
@@ -589,7 +696,11 @@ fn trace_parent(v: &str) -> Option<(String, bool)> {
         return None;
     }
     let flags = u8::from_str_radix(f[3], 16).ok()?;
-    Some((f[1].to_owned(), flags & 1 != 0))
+    Some((f[1].to_owned(), f[2].to_owned(), flags & 1 != 0))
+}
+
+fn trusts(trusted: &[Prefix], a: IpAddr) -> bool {
+    trusted.iter().any(|p| p.contains(a))
 }
 
 /// The client address: the peer's, or, when the peer is a trusted proxy, the forwarding hops walked from the
@@ -597,12 +708,12 @@ fn trace_parent(v: &str) -> Option<(String, bool)> {
 fn client_address(peer: Option<SocketAddr>, headers: &[(String, String)], trusted: &[Prefix]) -> String {
     let Some(peer) = peer else { return String::new() };
     let mut client = crate::instance::canonical_ip(peer.ip());
-    if trusted.iter().any(|p| p.contains(client)) {
+    if trusts(trusted, client) {
         let hops = forwarded_for(headers);
         for hop in hops.iter().rev() {
             let Some(a) = parse_addr(hop) else { break };
             client = a;
-            if !trusted.iter().any(|p| p.contains(a)) {
+            if !trusts(trusted, a) {
                 break;
             }
         }
@@ -759,7 +870,7 @@ mod tests {
     fn traceparents() {
         assert_eq!(
             trace_parent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"),
-            Some(("4bf92f3577b34da6a3ce929d0e0e4736".into(), true))
+            Some(("4bf92f3577b34da6a3ce929d0e0e4736".into(), "00f067aa0ba902b7".into(), true))
         );
         assert_eq!(trace_parent("00-00000000000000000000000000000000-00f067aa0ba902b7-01"), None);
         assert_eq!(trace_parent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-x"), None);

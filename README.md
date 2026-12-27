@@ -12,7 +12,7 @@ Add the SDK to your service with Rust 1.88 or newer:
 
 ```toml
 [dependencies]
-ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.7.0", features = ["axum"] }
+ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.8.0", features = ["axum"] }
 ```
 
 The sealing module is embedded: builds need no protoc, CMake or downloads.
@@ -34,6 +34,8 @@ Create one client per process, add its middleware and close it on shutdown. `Cli
 - `EMBER_API_URL` (optional): the edge API URL, such as `https://edge.lab.ember.cloudproud.io`, in place of the
   key's. `Config::api_url` takes precedence. It follows the key URL's rules; an invalid one is an error.
 - `EMBER_TRUSTED_PROXIES` (optional): comma-separated networks of your load balancers, such as `10.0.0.0/8`.
+- `EMBER_JA4_HEADER` (optional): the header in which those load balancers give the client's JA4 digest; see "Client
+  fingerprint".
 - `EMBER_REDACT` and `EMBER_IDENTITY_KEY` or `EMBER_IDENTITY_KEY_FILE` (optional): see "Redact values".
 
 Without a key the client forwards nothing, so the same binary runs unchanged where Ember is not configured. Only
@@ -91,6 +93,25 @@ let config = ember::Config::from_env()?
     .instance_param("deployment", env!("CARGO_PKG_VERSION"));
 let ember = ember::Client::new(config)?;
 ```
+
+### Client fingerprint
+
+A scanner that changes its address often keeps its software. Each event therefore says what the client's software shows
+of itself, and the platform compares keyed hashes of these values:
+
+| Key | Value | Sent by |
+|---|---|---|
+| `http.headers` | the names of the request's headers in the order received, without those that vary per request or that a proxy adds | tower, axum, hyper. Not actix-web, which does not keep the order. |
+| `tls.ja4` | the [JA4](https://github.com/FoxIO-LLC/ja4) digest of the client's TLS handshake | all, with `EMBER_JA4_HEADER` or `Config::ja4_header` |
+
+The user agent is already among the headers. The SDK does not see the TLS handshake: a proxy that ends TLS must give the
+digest in a header, and must overwrite what a client sends under that name. It counts only from a peer inside
+`EMBER_TRUSTED_PROXIES`.
+
+Add what else you know of the client's software with `ember::set_fingerprint("app.version", version)`, task-local like
+`set_principal`. The last call of a key wins. Never name a person or a session with it. A request holds at most 32 pairs.
+
+To send no fingerprint, redact it, the user agent included: `EMBER_REDACT="fingerprint, header.user-agent"`.
 
 ## Export spans
 
@@ -264,13 +285,15 @@ the background: with invalid ones the client logs an error and sends nothing, an
 ## What gets sent
 
 Each request becomes an event as `docs/contract.md`, "HTTP mapping", specifies: the route template, path parameters,
-query, headers, the request body prefix (64 KiB by default, `Config::max_body_bytes`) and the response status and
-size. `Authorization` and `Cookie` header values are replaced by their length before anything is queued, and secret
-fields and what you chose under "Redact values" by `[redacted]` before anything is sealed. Bodies with a declared
-`Content-Length` are read up to the capture limit before the handler runs and replayed to it; streamed bodies are
-tapped as the handler reads them. `X-Request-Id` is propagated, or generated and set on the request and
-the response. Nothing else about a request changes. A handler that panics is captured with status 500, and the panic
-continues. A request the client abandons before the response starts produces no event.
+query, headers, the request body prefix (64 KiB by default, `Config::max_body_bytes`), the response status and size,
+the time until the response was complete, and the client's fingerprint. A request without a matched route is sent
+under its path, which shows what a scanner tries. `Authorization` and `Cookie` header values are replaced by their
+length before anything is queued, and secret fields and what you chose under "Redact values" by `[redacted]` before
+anything is sealed. Bodies with a declared `Content-Length` are read up to the capture limit before the handler runs
+and replayed to it; streamed bodies are tapped as the handler reads them. `X-Request-Id` is propagated, or generated
+and set on the request and the response. Nothing else about a request changes. A handler that panics is captured
+with status 500, and the panic continues. A request the client abandons before the response starts produces no
+event.
 
 Events follow Ember's operation standard 1.0 with full capture: an operation is the method and the route template,
 including the prefix of `Router::nest` or `web::scope`. Without a matched route, the request path is the route.
@@ -281,6 +304,12 @@ fallback: a sealing failure drops the batch. The queue holds 8 MiB by default (`
 drops new items. Retries resend the same sealed bytes under the same idempotency key. `Client::stats()` reports
 items sent, refused, dropped and unsent. `Client::close` gives what is queued one attempt; dropping the last client
 handle stops without sending. Leave `Config::recorder` unset in production: it writes events without redaction.
+
+## Upgrade to v0.8.0
+
+- Events now hold the client's fingerprint and the request's duration. The platform must accept runtime v0.8.0 first.
+- To keep the fingerprint out, set the redaction rules under "Client fingerprint" before you upgrade.
+- `RequestHead` has two new fields, for callers of `Client::begin`: `header_order` and `ja4`.
 
 ## Choose a runtime
 
