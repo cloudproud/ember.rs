@@ -109,8 +109,12 @@ def check_http(event, operation, structural, types):
 
     if any(k in ("authorization", "cookie") and not decimal(v) for k, v in pairs(parts.get("header", {}), "pairs")):
         found.append(("http.credentials", "authorization and cookie values must be their length"))
+    fingerprint = pairs(event, "fingerprint")
+    if len(fingerprint) > 32 or len({k for k, _ in fingerprint}) < len(fingerprint) or any(
+            not re.fullmatch(r"[a-z0-9._-]{1,64}", k) or k == "caller" or not 1 <= len(v.encode()) <= 1024 for k, v in fingerprint):
+        found.append(("http.fingerprint", "must be at most 32 different keys of [a-z0-9._-] with values of 1-1024 bytes"))
     if structural:
-        sent = [n for n in ("clientAddress", "principal", "actor") if field(event, n)]
+        sent = [n for n in ("principal", "actor") if field(event, n)]
         sent += ["header"] if "header" in parts else []
         sent += ["body data"] if field(parts.get("body", {}), "data") else []
         sent += [n for n in ("path", "query") if any(v not in types and v != REDACTED for _, v in pairs(parts.get(n, {}), "pairs"))]
@@ -162,12 +166,10 @@ def check_proposed(event):
     found = []
     if operation["method"] not in METHODS | {"_OTHER"}:
         found.append(("proposed.method", "would be _OTHER"))
-    if not TEMPLATE.fullmatch(operation["route"]):
+    if not unmatched and not TEMPLATE.fullmatch(operation["route"]):
         found.append(("proposed.route", "would be 1-128 of the characters `trace` accepts"))
     if status == "405" and not unmatched:
         found.append(("proposed.405", "would be unmatched; with a known route it already must be"))
-    if status == "404" and unmatched and operation["route"] != UNMATCHED:
-        found.append(("proposed.unmatched", f"route would be {UNMATCHED}"))
     return found
 
 
