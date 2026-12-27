@@ -56,7 +56,7 @@ use std::time::{Duration, Instant, SystemTime};
 use prost::Message;
 use zeroize::Zeroizing;
 
-pub use http::{Actor, Exchange, RequestHead, RequestInfo, set_actor, set_principal};
+pub use http::{Actor, Exchange, RequestHead, RequestInfo, set_actor, set_fingerprint, set_principal};
 pub use key::{Key, TokenSource};
 #[cfg(feature = "opentelemetry")]
 pub use otel::SpanExporter;
@@ -96,6 +96,7 @@ pub struct Config {
     instance_name: Option<String>,
     instance_params: HashMap<String, String>,
     trusted_proxies: Vec<String>,
+    ja4_header: String,
     actor: Actor,
     redact: String,
     identity_key: Option<Zeroizing<Vec<u8>>>,
@@ -116,6 +117,7 @@ impl Config {
             instance_name: None,
             instance_params: HashMap::new(),
             trusted_proxies: Vec::new(),
+            ja4_header: String::new(),
             actor: Actor::None,
             redact: String::new(),
             identity_key: None,
@@ -128,8 +130,9 @@ impl Config {
 
     /// A configuration from the environment: the service from `EMBER_SERVICE`, the connection key from `EMBER_KEY`
     /// (its text) or `EMBER_KEY_FILE` (a file holding it), the edge API URL override from `EMBER_API_URL`
-    /// ([`Config::api_url`]), trusted proxies from `EMBER_TRUSTED_PROXIES` (comma-separated networks), redaction
-    /// rules from `EMBER_REDACT` ([`Config::redact`]), and the identity key from `EMBER_IDENTITY_KEY` or the file
+    /// ([`Config::api_url`]), trusted proxies from `EMBER_TRUSTED_PROXIES` (comma-separated networks), the
+    /// header that holds the JA4 digest from `EMBER_JA4_HEADER` ([`Config::ja4_header`]), redaction rules from
+    /// `EMBER_REDACT` ([`Config::redact`]), and the identity key from `EMBER_IDENTITY_KEY` or the file
     /// `EMBER_IDENTITY_KEY_FILE` names ([`Config::identity_key`]). Without a connection key the client forwards
     /// nothing, so a service runs unchanged where Ember is not configured. An invalid connection key, both identity
     /// key variables and an unreadable or empty identity key file are errors.
@@ -144,6 +147,7 @@ impl Config {
         if let Ok(proxies) = std::env::var("EMBER_TRUSTED_PROXIES") {
             cfg.trusted_proxies = proxies.split(',').map(str::trim).filter(|p| !p.is_empty()).map(Into::into).collect();
         }
+        cfg.ja4_header = std::env::var("EMBER_JA4_HEADER").unwrap_or_default();
         Ok(cfg)
     }
 
@@ -199,6 +203,15 @@ impl Config {
         S: Into<String>,
     {
         self.trusted_proxies = networks.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Names the header in which a trusted proxy gives the [JA4](https://github.com/FoxIO-LLC/ja4) digest of the client's
+    /// TLS handshake. It counts only from a peer inside [`Config::trusted_proxies`], and the proxy must overwrite what a
+    /// client sends under that name. Empty (after trimming), the default, reads none. Another name than a header's fails
+    /// [`Client::new`]. Replaces `EMBER_JA4_HEADER` read by [`Config::from_env`].
+    pub fn ja4_header(mut self, name: impl Into<String>) -> Config {
+        self.ja4_header = name.into();
         self
     }
 
@@ -263,6 +276,7 @@ impl fmt::Debug for Config {
             .field("api_url", &self.api_url)
             .field("instance_name", &self.instance_name)
             .field("trusted_proxies", &self.trusted_proxies)
+            .field("ja4_header", &self.ja4_header)
             .field("max_body_bytes", &self.max_body_bytes)
             .field("queue_bytes", &self.queue_bytes)
             .field("runtime", &self.runtime)
@@ -329,6 +343,7 @@ fn mask(a: IpAddr, bits: u8) -> IpAddr {
 /// What the request path reads.
 pub(crate) struct Settings {
     pub trusted_proxies: Vec<Prefix>,
+    pub ja4_header: Option<::http::HeaderName>,
     pub actor: Actor,
     pub max_body_bytes: usize,
 }
@@ -368,6 +383,10 @@ impl Client {
             .enumerate()
             .map(|(i, p)| Prefix::parse(p).ok_or_else(|| Error::config(format!("trusted proxy {} is not a network", i + 1))))
             .collect::<Result<Vec<_>, _>>()?;
+        let ja4_header = match config.ja4_header.trim() {
+            "" => None,
+            name => Some(name.parse().map_err(|_| Error::config(format!("JA4 header {name:?} is not a header name")))?),
+        };
         if !config.actor.valid() {
             return Err(Error::config("actor names no header or cookie"));
         }
@@ -409,7 +428,7 @@ impl Client {
             );
             queue = Some(q);
         }
-        let settings = Settings { trusted_proxies, actor: config.actor, max_body_bytes: config.max_body_bytes };
+        let settings = Settings { trusted_proxies, ja4_header, actor: config.actor, max_body_bytes: config.max_body_bytes };
         Ok(Client {
             inner: Arc::new(Inner {
                 settings,
@@ -551,6 +570,7 @@ mod tests {
         assert!(Client::new(Config::new("").key(key.clone())).is_err(), "no service");
         assert!(Client::new(Config::new("shop").trusted_proxies(["10.0.0.0/40"])).is_err());
         assert!(Client::new(Config::new("shop").actor(Actor::header(""))).is_err());
+        assert!(Client::new(Config::new("shop").ja4_header("client ja4")).is_err());
         let insecure = Key::parse(
             "emberkey1_ChZodHRwOi8vMTI3LjAuMC4xOjE4MDgyEhABmw9PAABwAIAAAAAAAAABGiCdYbGd7_1aYLqESvSS7CzEREnFaXsyaRlwO6wDHK5_YGXUfkA",
         )

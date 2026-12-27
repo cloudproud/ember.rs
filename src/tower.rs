@@ -100,6 +100,9 @@ where
                 query: parts.uri.query(),
                 authority: parts.uri.authority().map(|a| a.as_str()),
                 headers: parts.headers.iter().map(|(n, v)| (n.as_str(), v.as_bytes())),
+                // The map iterates over names in the order they were first added, and hyper adds them as received.
+                header_order: true,
+                ja4: None,
                 peer,
                 route: route.as_deref(),
                 body: has_body,
@@ -369,6 +372,7 @@ pub(crate) mod tests {
             id: s("id"),
             trace_id: s("trace_id"),
             span_id: s("span_id"),
+            parent_span_id: s("parent_span_id"),
             trace_sampled: b("trace_sampled"),
             source: s("source"),
             operation: v["operation"].as_array().unwrap().iter().map(pair).collect(),
@@ -454,9 +458,116 @@ pub(crate) mod tests {
             let ts = before.duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
             assert!((ts..ts + 5_000).contains(&got.ts), "{name}: ts {}", got.ts);
             got.ts = 0;
+            // fingerprint.json holds these.
+            (got.fingerprint, got.duration_us) = (Vec::new(), 0);
             assert_eq!(got, event(&v["event"]), "{name}");
             assert_eq!(resp.headers()["x-request-id"], got.id.as_str(), "{name}");
         }
+    }
+
+    /// The pairs a vector of fingerprint.json expects of an adapter whose events hold the headers, sorted by key.
+    pub(crate) fn expected_fingerprint(v: &Value, header_order: bool) -> Vec<pb::KeyValue> {
+        let set = |key: &str| v["set"].as_array().is_some_and(|s| s.iter().any(|p| p[0] == key));
+        v["fingerprint"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| pb::KeyValue { key: p["key"].as_str().unwrap().into(), value: p["value"].as_str().unwrap().into() })
+            .filter(|p| p.key != "http.user_agent" || set("http.user_agent"))
+            .filter(|p| p.key != "http.headers" || header_order)
+            .collect()
+    }
+
+    /// The client a vector of fingerprint.json describes.
+    pub(crate) fn fingerprint_client(v: &Value, w: impl Write + Send + 'static) -> Client {
+        let proxies = v["trusted_proxies"].as_array().into_iter().flatten().map(|p| p.as_str().unwrap());
+        let ja4 = v["ja4_header"].as_str().unwrap_or_default();
+        Client::new(Config::new("shop").trusted_proxies(proxies).ja4_header(ja4).recorder(w)).unwrap()
+    }
+
+    #[tokio::test]
+    async fn fingerprint_vectors() {
+        let vectors: Value = serde_json::from_str(include_str!("../tests/vectors/fingerprint.json")).unwrap();
+        for v in vectors["vectors"].as_array().unwrap() {
+            let rec = Recorder::default();
+            let client = fingerprint_client(v, rec.clone());
+            let set = v["set"].clone();
+            let handler = || async move {
+                for pair in set.as_array().into_iter().flatten() {
+                    crate::set_fingerprint(pair[0].as_str().unwrap(), pair[1].as_str().unwrap());
+                }
+            };
+            let mut req = Request::get("/");
+            for h in v["headers"].as_array().unwrap() {
+                req = req.header(h[0].as_str().unwrap(), h[1].as_str().unwrap());
+            }
+            let peer = PeerAddr("10.0.0.1:1234".parse().unwrap());
+            let req = req.extension(peer).body(AxumBody::empty()).unwrap();
+            send(axum::Router::new().fallback(handler).layer(client.layer()), req).await;
+            let mut got = rec.events().remove(0).fingerprint;
+            got.sort_by(|a, b| a.key.cmp(&b.key));
+            assert_eq!(got, expected_fingerprint(v, true), "{}", v["name"]);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_request_holds_at_most_32_pairs() {
+        let rec = Recorder::default();
+        let client = Client::new(Config::new("shop").recorder(rec.clone())).unwrap();
+        let handler = || async {
+            for i in 0..100 {
+                crate::set_fingerprint(&format!("k{i}"), "v");
+            }
+            crate::set_fingerprint("k0", "last");
+            crate::set_fingerprint("k1", &"x".repeat(1025));
+        };
+        let app = axum::Router::new().fallback(handler).layer(client.layer());
+        send(app, Request::get("/").header("host", "shop.test").body(AxumBody::empty()).unwrap()).await;
+        let pairs = rec.events().remove(0).fingerprint;
+        assert_eq!(pairs.len(), 32);
+        let value = |key: &str| pairs.iter().find(|p| p.key == key).unwrap().value.as_str();
+        assert_eq!((value("http.headers"), value("k0"), value("k1")), ("host", "last", "v"));
+    }
+
+    /// The bytes a client writes, through hyper's connection and parser.
+    #[tokio::test]
+    async fn header_order_survives_a_connection() {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+        let rec = Recorder::default();
+        let client = Client::new(Config::new("shop").recorder(rec.clone())).unwrap();
+        let app = axum::Router::new().fallback(|| async { "ok" }).layer(client.layer());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        // Enough names for the map to grow its table several times.
+        let names: Vec<String> = (0..60).map(|i| format!("N{}-{i}", i * 7919 % 101)).collect();
+        for names in [names.clone(), names.into_iter().rev().collect()] {
+            let mut request = "GET / HTTP/1.1\r\nAccept: a\r\nHost: shop.test\r\n".to_owned();
+            for name in &names {
+                request += &format!("{name}: 1\r\n");
+            }
+            request += "Accept: b\r\nUser-Agent: test\r\nConnection: close\r\n\r\n";
+            let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
+            stream.write_all(request.as_bytes()).await.unwrap();
+            stream.read_to_end(&mut Vec::new()).await.unwrap();
+            let order = format!("accept,host,{},user-agent,connection", names.join(",").to_lowercase());
+            let ev = rec.events().pop().unwrap();
+            assert_eq!(ev.fingerprint, [pb::KeyValue { key: "http.headers".into(), value: order }]);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_duration_ends_with_the_response_body() {
+        let rec = Recorder::default();
+        let client = Client::new(Config::new("shop").recorder(rec.clone())).unwrap();
+        let app = axum::Router::new().fallback(|| async { "ok" }).layer(client.layer());
+        let start = std::time::Instant::now();
+        let resp = app.oneshot(Request::get("/").body(AxumBody::empty()).unwrap()).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+        axum::body::to_bytes(AxumBody::new(resp.into_body()), usize::MAX).await.unwrap();
+        let took = rec.events()[0].duration_us;
+        assert!((30_000..=start.elapsed().as_micros() as u64).contains(&took), "{took}");
     }
 
     #[tokio::test]
@@ -583,5 +694,6 @@ pub(crate) mod tests {
         drop(app.oneshot(req).with_context(cx).await.unwrap());
         let ev = rec.events().remove(0);
         assert_eq!((ev.trace_id.as_str(), ev.span_id.as_str()), ("4bf92f3577b34da6a3ce929d0e0e4736", ""));
+        assert_eq!(ev.parent_span_id, "00f067aa0ba902b7");
     }
 }

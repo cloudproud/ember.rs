@@ -323,12 +323,18 @@ fn span_redaction_vectors() {
 
 /// Sends a request through the layer of a client with `rules` and returns the event the edge API received.
 async fn exported(rules: &str, req: axum::http::Request<axum::body::Body>) -> pb::Event {
+    observed(rules, req).await.1
+}
+
+/// The same with its observation.
+async fn observed(rules: &str, req: axum::http::Request<axum::body::Body>) -> (pb::Observation, pb::Event) {
     let (edge, key) = start(vec![]).await;
     let client = Client::new(Config::new("shop").key(key).redact(rules)).unwrap();
     serve(&client, req).await;
     wait("delivery", || client.stats().sent == 1).await;
     let e = edge.lock().unwrap();
-    open(&e.captures[0].1).1.remove(0)
+    let (mut batch, mut events) = open(&e.captures[0].1);
+    (batch.events.remove(0).observation.unwrap(), events.remove(0))
 }
 
 fn pairs(part: &pb::Part) -> Vec<(&str, &str)> {
@@ -379,6 +385,21 @@ async fn secret_names_are_redacted_by_default() {
             "color": "red",
         })
     );
+}
+
+/// The platform gets hashes of what the client's software shows, and nothing of it under the README's opt-out.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fingerprint_is_hashed_and_can_be_left_out() {
+    let keys = |o: &pb::Observation| o.fingerprint.iter().map(|t| t.key.clone()).collect::<Vec<_>>();
+    let (observation, ev) = observed("", json_request()).await;
+    assert_eq!(keys(&observation), ["http.headers", "http.user_agent"]);
+    assert_eq!((ev.fingerprint[0].value.as_str(), observation.duration_us), ("host,user-agent", ev.duration_us));
+    assert!(ev.duration_us > 0);
+
+    let (observation, ev) = observed("fingerprint, header.user-agent", json_request()).await;
+    assert_eq!(keys(&observation), [""; 0]);
+    assert_eq!(ev.fingerprint[0].value, "[redacted]");
+    assert!(pairs(&ev.parts[2]).contains(&("user-agent", "[redacted]")));
 }
 
 /// The README's rules reach what the default names do not, and nothing else.
