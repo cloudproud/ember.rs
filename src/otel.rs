@@ -14,6 +14,9 @@ use prost::Message;
 use crate::Client;
 use crate::worker::{BATCH_RECORDS, MAX_ITEM_BYTES};
 
+mod sql;
+pub(super) use sql::Sql;
+
 /// An encoded trace export, at most: an item less its envelope.
 const MAX_EXPORT_BYTES: usize = MAX_ITEM_BYTES - 64;
 
@@ -44,14 +47,16 @@ impl Client {
 
     /// Queues spans that arrived as OTLP, such as a gateway's. A span needs its `http.route` or `ember.job` already.
     pub fn export_spans(&self, spans: ResourceSpans) {
-        split(spans, MAX_EXPORT_BYTES, &mut |otlp, count| self.capture_traces(otlp, count));
+        split(self.inner.sql.prepare(spans), MAX_EXPORT_BYTES, &mut |otlp, count| self.capture_traces(otlp, count));
     }
 }
 
 impl opentelemetry_sdk::trace::SpanExporter for SpanExporter {
     async fn export(&self, batch: Vec<SpanData>) -> OTelSdkResult {
         if !batch.is_empty() {
-            encode(batch, &self.resource, MAX_EXPORT_BYTES, &mut |otlp, spans| self.client.capture_traces(otlp, spans));
+            encode(batch, &self.resource, &self.client.inner.sql, MAX_EXPORT_BYTES, &mut |otlp, spans| {
+                self.client.capture_traces(otlp, spans)
+            });
         }
         Ok(())
     }
@@ -65,6 +70,7 @@ impl opentelemetry_sdk::trace::SpanExporter for SpanExporter {
 fn encode(
     mut batch: Vec<SpanData>,
     resource: &ResourceAttributesWithSchema,
+    sql: &Sql,
     max_bytes: usize,
     send: &mut impl FnMut(Vec<u8>, usize),
 ) {
@@ -72,7 +78,7 @@ fn encode(
         keep_last(&mut span.attributes);
     }
     for spans in group_spans_by_resource_and_scope(batch, resource) {
-        split(spans, max_bytes, send);
+        split(sql.prepare(spans), max_bytes, send);
     }
 }
 
@@ -173,7 +179,7 @@ pub(crate) mod tests {
         span.set_attribute(KeyValue::new("http.route", "/files/{rest...}"));
         span.end();
         let mut exported = Vec::new();
-        encode(spans.take(), &Default::default(), MAX_EXPORT_BYTES, &mut |otlp, _| exported.push(otlp));
+        encode(spans.take(), &Default::default(), &Sql::default(), MAX_EXPORT_BYTES, &mut |otlp, _| exported.push(otlp));
         let export = ExportTraceServiceRequest::decode(exported[0].as_slice()).unwrap();
         let attributes = &export.resource_spans[0].scope_spans[0].spans[0].attributes;
         let keys: Vec<&str> = attributes.iter().map(|a| a.key.as_str()).collect();
@@ -191,7 +197,7 @@ pub(crate) mod tests {
         span.set_attribute(KeyValue::new("ember.job", "invoices.send"));
         span.end();
         let mut items = Vec::new();
-        encode(spans.take(), &Default::default(), MAX_EXPORT_BYTES, &mut |otlp, _| {
+        encode(spans.take(), &Default::default(), &Sql::default(), MAX_EXPORT_BYTES, &mut |otlp, _| {
             let export = pb::TraceExport { otlp, request: String::new(), process: None };
             items.push(pb::Capture { item: Some(pb::capture::Item::Traces(export)) });
         });
@@ -223,7 +229,7 @@ pub(crate) mod tests {
         }
         let resource = (&Resource::builder().with_service_name("shop").build()).into();
         let mut names = Vec::new();
-        encode(spans.take(), &resource, 2600, &mut |otlp, count| {
+        encode(spans.take(), &resource, &Sql::default(), 2600, &mut |otlp, count| {
             assert!(otlp.len() <= 2700, "{}", otlp.len());
             let export = ExportTraceServiceRequest::decode(otlp.as_slice()).unwrap();
             let group = &export.resource_spans[0];

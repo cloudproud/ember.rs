@@ -5,6 +5,8 @@
 #[cfg(feature = "compiler")]
 mod compiled;
 mod interpreted;
+#[cfg(feature = "opentelemetry")]
+pub(crate) use interpreted::sql::normalize_sql;
 
 use crate::Error;
 

@@ -352,6 +352,8 @@ pub(crate) struct Settings {
 
 struct Inner {
     settings: Settings,
+    #[cfg(feature = "opentelemetry")]
+    sql: otel::Sql,
     counters: Arc<Counters>,
     queue: Option<Arc<Queue>>,
     stop: Mutex<Option<tokio::sync::oneshot::Sender<worker::Stop>>>,
@@ -392,6 +394,8 @@ impl Client {
         if !config.actor.valid() {
             return Err(Error::config("actor names no header or cookie"));
         }
+        #[cfg(feature = "opentelemetry")]
+        let sql = otel::Sql::new(&config.redact);
         let redaction = redact::encode(config.redact, config.identity_key.as_ref().map(|k| k.as_slice()))?;
         let (name, params) = instance::describe(config.instance_name, config.instance_params, SystemTime::now())?;
         let counters = Arc::new(Counters::default());
@@ -434,6 +438,8 @@ impl Client {
         Ok(Client {
             inner: Arc::new(Inner {
                 settings,
+                #[cfg(feature = "opentelemetry")]
+                sql,
                 counters,
                 queue,
                 stop: Mutex::new(stop),

@@ -12,7 +12,7 @@ Add the SDK to your service with Rust 1.88 or newer:
 
 ```toml
 [dependencies]
-ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.8.0", features = ["axum"] }
+ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.9.0", features = ["axum"] }
 ```
 
 The sealing module is embedded: builds need no protoc, CMake or downloads.
@@ -190,6 +190,19 @@ tokio::spawn(charge(order).instrument(span)); // A span created here has the cur
 
 A `tracing::error!` inside a span marks it as failed. Span names must be constant: put ids and URLs in attributes.
 
+For a PostgreSQL, MySQL or MariaDB CLIENT span, set `db.system.name` to `postgresql`, `mysql` or `mariadb`.
+If your instrumentation supplies `db.query.text`, Ember replaces literals with `?` in `db.query.template` and
+fills in a missing `db.operation.name` from a recognized command. Ember also accepts the older `db.system`,
+`db.statement`, `db.operation` and `db.name` attributes.
+
+Before queuing these spans, Ember removes the original SQL and `db.query.parameter.*`, even when it can't make
+a template. It skips statements over 8,192 UTF-8 bytes rather than cutting them short. Templates retain identifiers
+such as table names. To omit them, set `EMBER_REDACT=span.db.query.template`. A rule that redacts the source
+statement also prevents Ember from deriving a template.
+
+Include `db.namespace`, `server.address`, `server.port`, `db.connection.id`, `db.response.returned_rows` or
+`db.response.affected_rows` when your driver reports them. Ember doesn't query the database or infer row counts.
+
 ### Background jobs
 
 Work outside a request, such as a queue consumer, a command or a scheduled task, is learned like a request when its
@@ -267,7 +280,8 @@ These stay unless a rule names them:
   `{"name":"password","value":"…"}` (`body.value`).
 - Secrets in text without their name before them, such as `Bearer …` in `event.exception.message`, or in the path of a
   URL (`header.referer`, `span.url.full`, `span.url.path`).
-- Literals in SQL that no column name goes with, such as `INSERT INTO users VALUES ('…')` (`span.db.query.text`).
+- Outside the SQL CLIENT spans described above, literals without a column name, such as `INSERT INTO users VALUES
+  ('…')` (`span.db.query.text`).
 - Text, XML and other bodies without fields. The rule `body` removes bodies entirely.
 
 Routes, operations, field names and span names are never redacted: keep secrets out of them. Without a matched route
@@ -341,7 +355,7 @@ It sends one synthetic request and waits until the platform accepts it.
 redaction) and end-to-end tests against a local edge API that check registration, signatures, sealed evidence,
 redaction, retries and re-registration.
 
-The embedded edge-core WebAssembly module, the generated protobuf types and the vectors come from the
+The embedded edge-core and SQL WebAssembly modules, the generated protobuf types and the vectors come from the
 [Ember runtime](https://github.com/cloudproud/ember.runtime/releases) pinned by `runtime.version` and
 `runtime.sha256`. To update them, run `make runtime-update VERSION=vX.Y.Z` with Cosign installed, then `make core`,
 and commit the pins and inputs together. `make check-runtime` fails when they differ. Set `RUNTIME_SOURCE` to the

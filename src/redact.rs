@@ -1,5 +1,5 @@
-//! Redaction settings (docs/contract.md, "Redaction"). edge-core parses the rules and applies them; the SDK only reads
-//! and hands over the settings.
+//! Redaction settings (docs/contract.md, "Redaction"). edge-core validates and applies the rules. Before that,
+//! the span exporter also checks the rules on SQL attributes it replaces.
 
 use std::ffi::OsString;
 use std::path::Path;

@@ -7,17 +7,30 @@ use zeroize::Zeroize;
 
 use super::{CORE, MEMORY_LIMIT, SealError, wasi};
 
+#[cfg(feature = "opentelemetry")]
+pub(super) mod sql;
+
 struct Host {
     limits: StoreLimits,
 }
 
-/// The engine, the module and its imports, validated once, at the first registration.
-static RUNTIME: LazyLock<Option<(Engine, Module, Linker<Host>)>> = LazyLock::new(|| {
+/// Each reactor shares its validated module and imports, never a guest's memory.
+type Runtime = (Engine, Module, Linker<Host>);
+
+fn runtime(bytes: &[u8]) -> Option<Runtime> {
     let engine = Engine::default();
-    let module = Module::new(&engine, CORE).ok()?;
+    let module = Module::new(&engine, bytes).ok()?;
     let linker = linker(&engine).ok()?;
     Some((engine, module, linker))
-});
+}
+
+fn start((engine, module, linker): &Runtime, limit: usize) -> Option<(Store<Host>, wasmi::Instance)> {
+    let mut store = Store::new(engine, Host { limits: StoreLimitsBuilder::new().memory_size(limit).build() });
+    store.limiter(|host| &mut host.limits);
+    let instance = linker.instantiate_and_start(&mut store, module).ok()?;
+    instance.get_typed_func::<(), ()>(&store, "_initialize").ok()?.call(&mut store, ()).ok()?;
+    Some((store, instance))
+}
 
 fn with_memory(mut caller: Caller<'_, Host>, f: impl FnOnce(&mut [u8]) -> i32) -> i32 {
     match caller.get_export("memory") {
@@ -59,11 +72,8 @@ pub(super) struct Producer {
 
 impl Producer {
     pub(super) fn new(registration: &[u8]) -> Option<Producer> {
-        let (engine, module, linker) = RUNTIME.as_ref()?;
-        let mut store = Store::new(engine, Host { limits: StoreLimitsBuilder::new().memory_size(MEMORY_LIMIT).build() });
-        store.limiter(|host| &mut host.limits);
-        let instance = linker.instantiate_and_start(&mut store, module).ok()?;
-        instance.get_typed_func::<(), ()>(&store, "_initialize").ok()?.call(&mut store, ()).ok()?;
+        static RUNTIME: LazyLock<Option<Runtime>> = LazyLock::new(|| runtime(CORE));
+        let (store, instance) = start(RUNTIME.as_ref()?, MEMORY_LIMIT)?;
         let new = instance.get_typed_func::<(i32, i32), i32>(&store, "ember_service_new").ok()?;
         let mut p = Producer {
             memory: instance.get_memory(&store, "memory")?,
