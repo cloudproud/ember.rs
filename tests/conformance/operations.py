@@ -24,8 +24,6 @@ ROWS = {
     "db_session": [("event",)],
     "php": [("function",)],
 }
-# Keys renamed since runtime v0.7.0: the platform reads the old name, an adapter must send the current one.
-OLD_KEYS = {("db", "verb"): "command"}
 METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE"}
 TEMPLATE = re.compile(r"/[A-Za-z0-9_./{}:*$\[\]-]{0,127}")
 UNMATCHED = "/{unmatched}"
@@ -65,9 +63,6 @@ def check_operation(source, operation):
             return [("operation.keys", "1-8 distinct keys of [a-z0-9_-]{1,64}")]
         last = None
     else:
-        renamed = [OLD_KEYS.get((source, k), k) for k in keys]
-        if renamed != keys and any(sorted(r) == sorted(renamed) for r in rows):
-            return [("operation.old_key", "send " + ", ".join(sorted(set(renamed) - set(keys))) + " instead")]
         row = next((r for r in rows if sorted(r) == sorted(keys)), None)
         if row is None:
             return [("operation.keys", "exactly " + " or ".join(" and ".join(r) for r in rows))]
@@ -77,7 +72,7 @@ def check_operation(source, operation):
     return []
 
 
-def check_http(event, operation, structural, types):
+def check_http(event, operation, structural, types, opened=False):
     found = []
     method, route = operation["method"], operation["route"]
     if method != method.upper():
@@ -114,7 +109,9 @@ def check_http(event, operation, structural, types):
             not re.fullmatch(r"[a-z0-9._-]{1,64}", k) or k == "caller" or not 1 <= len(v.encode()) <= 1024 for k, v in fingerprint):
         found.append(("http.fingerprint", "must be at most 32 different keys of [a-z0-9._-] with values of 1-1024 bytes"))
     if structural:
-        sent = [n for n in ("principal", "actor") if field(event, n)]
+        sent = ["actor"] if field(event, "actor") else []
+        # Whoever is signed in is named only beside what the request did with records, which no sealed event has.
+        sent += ["principal"] if field(event, "principal") and not opened and not field(event, "access") else []
         sent += ["header"] if "header" in parts else []
         sent += ["body data"] if field(parts.get("body", {}), "data") else []
         sent += [n for n in ("path", "query") if any(v not in types and v != REDACTED for _, v in pairs(parts.get(n, {}), "pairs"))]
@@ -123,15 +120,13 @@ def check_http(event, operation, structural, types):
     return found
 
 
-def check_event(event, structural=False, types=()):
+def check_event(event, structural=False, types=(), opened=False):
     """The broken rules of one event, as (rule, detail)."""
     if not isinstance(event, dict):
         return [("event", "must be an object")]
     source = field(event, "source")
     if not isinstance(source, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", source):
         return [("source", "must be 1-64 of [A-Za-z0-9_-]")]
-    if field(event, "operationText"):
-        return [("operation.text", "must be pairs, not text")]
     found = []
     names = [field(p, "name") for p in field(event, "parts", [])]
     if len(names) > 16 or len(set(names)) < len(names) or not all(
@@ -151,7 +146,7 @@ def check_event(event, structural=False, types=()):
     broken = check_operation(source, operation)
     found += broken
     if source == "http" and not broken:
-        found += check_http(event, dict(operation), structural, types)
+        found += check_http(event, dict(operation), structural, types, opened)
     return found
 
 
@@ -188,9 +183,9 @@ def response_status(event):
             return dict(pairs(part, "pairs")).get("status")
 
 
-def check_case(case, result, structural=False, types=()):
+def check_case(case, result, structural=False, types=(), opened=False):
     """The broken rules of an adapter's event for `case`."""
-    if result is not None and (found := check_event(result, structural, types)):
+    if result is not None and (found := check_event(result, structural, types, opened)):
         return found
     accepted = [outcome(e) for e in case["accept"]]
     if outcome(result) not in accepted:
@@ -206,6 +201,7 @@ def main():
     parser.add_argument("what", choices=["cases", "events"])
     parser.add_argument("file")
     parser.add_argument("--capture", choices=["full", "structural"], default="full")
+    parser.add_argument("--opened", action="store_true", help="the events were sealed, so that their access is gone")
     parser.add_argument("--proposed", action="store_true", help="also list what the proposed 2.0 would change")
     args = parser.parse_args()
     structural = args.capture == "structural"
@@ -221,7 +217,7 @@ def main():
                 if not line.strip():
                     continue
                 event = json.loads(line)
-                found = check_event(event, structural, types)
+                found = check_event(event, structural, types, args.opened)
                 if isinstance(event, dict):
                     key = field(event, "id")
                     if not key or key in seen:
@@ -239,7 +235,7 @@ def main():
                 elif results[name] == "unsupported":
                     unsupported += 1
                 else:
-                    checked.append((name, results[name], check_case(case, results[name], structural, types)))
+                    checked.append((name, results[name], check_case(case, results[name], structural, types, args.opened)))
 
     failed = sum(bool(found) for _, _, found in checked)
     for label, event, found in checked:

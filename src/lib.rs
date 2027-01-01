@@ -25,6 +25,7 @@
 // Without a web framework adapter only the span exporter captures.
 #![cfg_attr(not(any(feature = "tower", feature = "actix-web")), allow(dead_code))]
 
+mod access;
 #[cfg(feature = "actix-web")]
 pub mod actix;
 #[cfg(all(test, feature = "tower"))]
@@ -58,6 +59,7 @@ use std::time::{Duration, Instant, SystemTime};
 use prost::Message;
 use zeroize::Zeroizing;
 
+pub use access::{Access, Statement, Value, access, claim, record_statement, set_person};
 pub use http::{Actor, Exchange, RequestHead, RequestInfo, set_actor, set_fingerprint, set_principal};
 pub use key::{Key, TokenSource};
 #[cfg(feature = "opentelemetry")]
@@ -100,6 +102,8 @@ pub struct Config {
     trusted_proxies: Vec<String>,
     ja4_header: String,
     actor: Actor,
+    access: bool,
+    framework_tables: Vec<String>,
     redact: String,
     identity_key: Option<Zeroizing<Vec<u8>>>,
     max_body_bytes: usize,
@@ -121,6 +125,8 @@ impl Config {
             trusted_proxies: Vec::new(),
             ja4_header: String::new(),
             actor: Actor::None,
+            access: true,
+            framework_tables: vec!["session".into(), "sessions".into()],
             redact: String::new(),
             identity_key: None,
             max_body_bytes: DEFAULT_MAX_BODY_BYTES,
@@ -137,7 +143,8 @@ impl Config {
     /// `EMBER_REDACT` ([`Config::redact`]), and the identity key from `EMBER_IDENTITY_KEY` or the file
     /// `EMBER_IDENTITY_KEY_FILE` names ([`Config::identity_key`]). Without a connection key the client forwards
     /// nothing, so a service runs unchanged where Ember is not configured. An invalid connection key, both identity
-    /// key variables and an unreadable or empty identity key file are errors.
+    /// key variables and an unreadable or empty identity key file are errors. `EMBER_ACCESS` switches access
+    /// capture on or off; `EMBER_FRAMEWORK_TABLES` replaces the comma-separated list of tables to ignore.
     pub fn from_env() -> Result<Config, Error> {
         let service = std::env::var("EMBER_SERVICE").ok().filter(|s| !s.is_empty());
         let mut cfg = Config::new(String::new());
@@ -150,6 +157,15 @@ impl Config {
             cfg.trusted_proxies = proxies.split(',').map(str::trim).filter(|p| !p.is_empty()).map(Into::into).collect();
         }
         cfg.ja4_header = std::env::var("EMBER_JA4_HEADER").unwrap_or_default();
+        if let Some(value) = std::env::var_os("EMBER_ACCESS") {
+            cfg.access = access::enabled(value.to_str().ok_or_else(|| Error::config("invalid EMBER_ACCESS"))?)?;
+        }
+        if let Some(value) = std::env::var_os("EMBER_FRAMEWORK_TABLES") {
+            let names = value.to_str().ok_or_else(|| Error::config("invalid EMBER_FRAMEWORK_TABLES"))?;
+            if !names.trim().is_empty() {
+                cfg = cfg.framework_tables(names.split(','));
+            }
+        }
         Ok(cfg)
     }
 
@@ -224,6 +240,27 @@ impl Config {
         self
     }
 
+    /// Enables (the default) or disables [`set_person`], [`record_statement`] and [`claim`], including the
+    /// principal taken from the person's id. An explicit [`set_principal`] is independent of this switch.
+    pub fn access(mut self, enabled: bool) -> Config {
+        self.access = enabled;
+        self
+    }
+
+    /// Replaces the tables to ignore for access capture (default: `session`, `sessions`). Use unqualified
+    /// table names; comparison ignores ASCII case. An empty list excludes nothing.
+    pub fn framework_tables<I, S>(mut self, names: I) -> Config
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        self.framework_tables = names.into_iter().filter_map(|s| {
+            let name = s.as_ref().trim();
+            (!name.is_empty()).then(|| name.to_owned())
+        }).collect();
+        self
+    }
+
     /// Sets what is replaced by `[redacted]` before anything is hashed or sealed (docs/contract.md, "Redaction"):
     /// rules separated by commas or whitespace, such as `query.*, !query.limit, header.referer, body.**.email`. The
     /// last matching rule wins, and `!` keeps what a rule matches. Secret fields, such as passwords and tokens, are
@@ -263,7 +300,8 @@ impl Config {
     }
 
     /// Writes every captured event, length-delimited protobuf, to `w` on the request path, platform or not. Events
-    /// carry request bodies and are not redacted: for development and tests only, and keep the file private.
+    /// omit access but carry the principal and request bodies without redaction. For development and tests only;
+    /// keep the file private.
     pub fn recorder(mut self, w: impl Write + Send + 'static) -> Config {
         self.recorder = Some(Box::new(w));
         self
@@ -347,6 +385,7 @@ pub(crate) struct Settings {
     pub trusted_proxies: Vec<Prefix>,
     pub ja4_header: Option<::http::HeaderName>,
     pub actor: Actor,
+    pub access: Option<Arc<[String]>>,
     pub max_body_bytes: usize,
 }
 
@@ -434,7 +473,13 @@ impl Client {
             );
             queue = Some(q);
         }
-        let settings = Settings { trusted_proxies, ja4_header, actor: config.actor, max_body_bytes: config.max_body_bytes };
+        let settings = Settings {
+            trusted_proxies,
+            ja4_header,
+            actor: config.actor,
+            access: config.access.then(|| config.framework_tables.into()),
+            max_body_bytes: config.max_body_bytes,
+        };
         Ok(Client {
             inner: Arc::new(Inner {
                 settings,
@@ -497,25 +542,25 @@ impl Client {
     }
 
     /// Encodes `ev`, records it and queues it, never waiting on the platform.
-    pub(crate) fn capture(&self, ev: pb::Event) {
+    pub(crate) fn capture(&self, mut ev: pb::Event) {
         let c = &self.inner.counters;
         Counters::add(&c.events, 1);
-        if self.inner.queue.is_none() && self.inner.recorder.is_none() {
-            return;
-        }
-        let len = ev.encoded_len();
-        let item = pb::Capture { item: Some(pb::capture::Item::Event(ev)) }.encode_to_vec();
         if let Some(rec) = &self.inner.recorder {
+            // Access is only for the local producer, even when recording raw HTTP for tests.
+            let access = ev.access.take();
+            let raw = ev.encode_length_delimited_to_vec();
+            ev.access = access;
             let mut w = rec.lock().unwrap_or_else(|e| e.into_inner());
-            let mut prefix = Vec::with_capacity(10);
-            prost::encoding::encode_varint(len as u64, &mut prefix);
-            if w.write_all(&prefix).and_then(|()| w.write_all(&item[item.len() - len..])).is_err() {
+            if w.write_all(&raw).is_err() {
                 Counters::add(&c.errors, 1);
                 tracing::error!(target: "ember", "record event failed");
             }
         }
         if let Some(q) = &self.inner.queue {
-            q.enqueue(item, 1);
+            if ev.access.is_some() && prost::encoding::message::encoded_len(1, &ev) > worker::MAX_ITEM_BYTES {
+                ev.access = None;
+            }
+            q.enqueue(pb::Capture { item: Some(pb::capture::Item::Event(ev)) }.encode_to_vec(), 1);
         }
     }
 
