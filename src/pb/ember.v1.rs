@@ -92,6 +92,726 @@ pub struct InstanceRegistered {
     #[prost(uint32, tag = "5")]
     pub key_version: u32,
 }
+/// Of an event: between a sensor and the producer on the same host. Nothing of it leaves that host as it is. The observation
+/// carries `ObservedAccess`, and the sealed event has no `access`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Access {
+    /// One row: the service's own record of whoever it acts for. Absent when nobody is signed in or the sensor cannot say; then
+    /// the rest counts for nothing.
+    #[prost(message, optional, tag = "1")]
+    pub who: ::core::option::Option<Rows>,
+    /// In the order they ran; at most 64 count.
+    #[prost(message, repeated, tag = "2")]
+    pub statements: ::prost::alloc::vec::Vec<Statement>,
+    /// What the service says it checked; at most 32 count.
+    #[prost(message, repeated, tag = "3")]
+    pub claims: ::prost::alloc::vec::Vec<Claim>,
+    /// The sensor left something out.
+    #[prost(bool, tag = "4")]
+    pub partial: bool,
+}
+/// An SQL statement that the service ran, and what came back.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Statement {
+    #[prost(string, tag = "1")]
+    pub text: ::prost::alloc::string::String,
+    /// `text` is in MariaDB's and MySQL's dialect, else in the standard's (PostgreSQL, SQLite).
+    #[prost(bool, tag = "2")]
+    pub mysql: bool,
+    /// The values sent beside `text`: those of `?` and `$N` in order, those of `:name` under their name in `names`.
+    #[prost(message, repeated, tag = "3")]
+    pub bound: ::prost::alloc::vec::Vec<Cell>,
+    #[prost(string, repeated, tag = "4")]
+    pub names: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Rows returned, changed or deleted.
+    #[prost(uint64, tag = "5")]
+    pub count: u64,
+    /// The first of the rows that came back, at most 12.
+    #[prost(message, optional, tag = "6")]
+    pub rows: ::core::option::Option<Rows>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Rows {
+    #[prost(string, repeated, tag = "1")]
+    pub columns: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Row by row, one for each column.
+    #[prost(message, repeated, tag = "2")]
+    pub cells: ::prost::alloc::vec::Vec<Cell>,
+}
+/// NULL has none.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Cell {
+    #[prost(oneof = "cell::Value", tags = "1, 2, 3")]
+    pub value: ::core::option::Option<cell::Value>,
+}
+/// Nested message and enum types in `Cell`.
+pub mod cell {
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
+    pub enum Value {
+        #[prost(bool, tag = "1")]
+        Truth(bool),
+        #[prost(sint64, tag = "2")]
+        Number(i64),
+        /// One that can only be FORM_SOMETHING may be sent as any other such text.
+        #[prost(string, tag = "3")]
+        Text(::prost::alloc::string::String),
+    }
+}
+/// A permission that the service asked its own code about. It never clears an activity: it may be the check that is wrong.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Claim {
+    /// The name of the permission in the code, 1-128 bytes.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(bool, tag = "2")]
+    pub allowed: bool,
+    /// The kind of record it was about, empty when it was about none.
+    #[prost(string, tag = "3")]
+    pub kind: ::prost::alloc::string::String,
+}
+/// Of an observation. Names are readable; of a value there is its form, a keyed hash where equal values matter, and which of
+/// the person's own columns hold the same.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ObservedAccess {
+    /// What says which person, group or sort of person it was: at most 32 columns whose value is a word, a yes or no, a number or
+    /// a key, and as far as there is room those that hold nothing.
+    #[prost(message, repeated, tag = "1")]
+    pub who: ::prost::alloc::vec::Vec<ObservedTrait>,
+    /// By what was done and the kind of record, each pair once, at most 32.
+    #[prost(message, repeated, tag = "2")]
+    pub touched: ::prost::alloc::vec::Vec<Touched>,
+    #[prost(message, repeated, tag = "3")]
+    pub claims: ::prost::alloc::vec::Vec<Claim>,
+    #[prost(bool, tag = "4")]
+    pub partial: bool,
+    /// What records of other tables say of the person, in this request or an earlier one. Only the platform adds it, and refuses it of a producer.
+    #[prost(message, repeated, tag = "5")]
+    pub known: ::prost::alloc::vec::Vec<Known>,
+}
+/// What records that name somebody by their `id` say of them (`Relation`), going by what was known when an event was compared.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Known {
+    /// The kind of these records, `.` and their column; of `id` the value is which records they are.
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// Of a `sort`, else UNSPECIFIED. EMPTY: there were none. Several values are one WORD.
+    #[prost(enumeration = "Form", tag = "2")]
+    pub form: i32,
+    /// As in `Touched`, and of several the first 8 bytes of a digest of all of them.
+    #[prost(fixed64, tag = "3")]
+    pub hash: u64,
+    /// Of `things`: those of them that the request met, as in `Touched.met`.
+    #[prost(fixed32, repeated, tag = "4")]
+    pub met: ::prost::alloc::vec::Vec<u32>,
+    /// It is not known which things are theirs.
+    #[prost(bool, tag = "5")]
+    pub unknown: bool,
+    /// Nobody ever looked for such records of this person, although it would be remembered.
+    #[prost(bool, tag = "6")]
+    pub unseen: bool,
+}
+/// What was known of whoever asked when events of a request were compared for the first time. Several of these written behind each other are one.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct KnownThen {
+    #[prost(message, repeated, tag = "1")]
+    pub events: ::prost::alloc::vec::Vec<known_then::Event>,
+}
+/// Nested message and enum types in `KnownThen`.
+pub mod known_then {
+    #[derive(Clone, PartialEq, ::prost::Message)]
+    pub struct Event {
+        #[prost(int64, tag = "1")]
+        pub batch: i64,
+        #[prost(int32, tag = "2")]
+        pub ordinal: i32,
+        #[prost(message, repeated, tag = "3")]
+        pub known: ::prost::alloc::vec::Vec<super::Known>,
+    }
+}
+/// All that is remembered of somebody between requests. Every day is since 1970-01-01, and 0 when it never was.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Remembered {
+    #[prost(message, repeated, tag = "1")]
+    pub kept: ::prost::alloc::vec::Vec<remembered::Kept>,
+    /// The last day that something of it changed: each day they come by, where which things are theirs is remembered, and then also since when they
+    /// did so without a gap longer than that is.
+    #[prost(uint32, tag = "2")]
+    pub last: u32,
+    #[prost(uint32, tag = "3")]
+    pub first: u32,
+}
+/// Nested message and enum types in `Remembered`.
+pub mod remembered {
+    /// What records that name them by their `id` say of them.
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+    pub struct Kept {
+        #[prost(string, tag = "1")]
+        pub name: ::prost::alloc::string::String,
+        /// As in `Known`, and the last day that was read.
+        #[prost(enumeration = "super::Form", tag = "2")]
+        pub form: i32,
+        #[prost(fixed64, tag = "3")]
+        pub hash: u64,
+        #[prost(uint32, tag = "4")]
+        pub day: u32,
+        /// Things, at most 256, and the last day each was read.
+        #[prost(fixed32, repeated, tag = "5")]
+        pub met: ::prost::alloc::vec::Vec<u32>,
+        #[prost(uint32, repeated, tag = "6")]
+        pub met_days: ::prost::alloc::vec::Vec<u32>,
+        /// The last day that somebody looked for these records, and the last on which there were more than can be known.
+        #[prost(uint32, tag = "7")]
+        pub looked: u32,
+        #[prost(uint32, tag = "8")]
+        pub many: u32,
+    }
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ObservedTrait {
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    #[prost(enumeration = "Form", tag = "2")]
+    pub form: i32,
+    /// Of a word, a number and a key: first 8 bytes of the value keyed under `#access.who.` and the name. Of any other form 0.
+    #[prost(fixed64, tag = "3")]
+    pub hash: u64,
+}
+/// What was done with the records of one kind.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Touched {
+    #[prost(enumeration = "Did", tag = "1")]
+    pub did: i32,
+    /// Their table.
+    #[prost(string, tag = "2")]
+    pub kind: ::prost::alloc::string::String,
+    /// How many, as the server counted them.
+    #[prost(uint64, tag = "3")]
+    pub count: u64,
+    /// At most 48, no name twice among the first `given` and none twice among the others. The first `given` are what the activity gave a
+    /// record, the others what a record held before.
+    #[prost(string, repeated, tag = "4")]
+    pub columns: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(uint32, tag = "5")]
+    pub given: u32,
+    /// The different values, each once, at most 255. What each is, and beside it in `hashes` and `same` which.
+    #[prost(enumeration = "Form", repeated, tag = "6")]
+    pub forms: ::prost::alloc::vec::Vec<i32>,
+    /// Of a word and of a number from -9 to 9: first 8 bytes of the value keyed under `#access.`, the kind, `.` and the column. Of
+    /// any other form 0.
+    #[prost(uint64, repeated, tag = "7")]
+    pub hashes: ::prost::alloc::vec::Vec<u64>,
+    /// Of a number above 0 and of a key: a bit for each column in `who` that holds the same, the lowest for the first.
+    #[prost(uint32, repeated, tag = "8")]
+    pub same: ::prost::alloc::vec::Vec<u32>,
+    /// For each of at most 24 records, one per column: the value's place in `forms` from 1, 0 when it is not known.
+    #[prost(uint32, repeated, tag = "9")]
+    pub cells: ::prost::alloc::vec::Vec<u32>,
+    /// For each of them the first 8 bytes of what tells it apart, keyed under `#record.` and the kind: its `id`, else all that is
+    /// known of it. 0 for one that was created without an `id`.
+    #[prost(fixed64, repeated, tag = "10")]
+    pub records: ::prost::alloc::vec::Vec<u64>,
+    /// Whether a statement was about this record alone.
+    #[prost(bool, repeated, tag = "11")]
+    pub alone: ::prost::alloc::vec::Vec<bool>,
+    /// Of a number above 0 and of a key, beside `forms`: first 4 bytes of the person's `id`, a zero byte and the value, keyed under `#access.met`:
+    /// the same thing for the same person, and nothing for two people. Of any other form 0.
+    #[prost(fixed32, repeated, tag = "12")]
+    pub met: ::prost::alloc::vec::Vec<u32>,
+    /// Of READ, beside `records`: whether a statement looked for the record by the person's `id` and it was there, and what one looked for so and
+    /// did not find.
+    #[prost(bool, repeated, tag = "13")]
+    pub asked: ::prost::alloc::vec::Vec<bool>,
+    #[prost(message, repeated, tag = "14")]
+    pub missing: ::prost::alloc::vec::Vec<Missing>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Missing {
+    /// The column that it compared with the person's `id`.
+    #[prost(string, tag = "1")]
+    pub by: ::prost::alloc::string::String,
+    /// What else it asked for, but for what the person has too: there may be records that hold something else. At most 48 columns with one value each.
+    #[prost(message, repeated, tag = "2")]
+    pub with: ::prost::alloc::vec::Vec<Asked>,
+    /// Columns that have to hold a time that is still to come, or not longer ago than another, and those that have to hold something, as when they
+    /// name a record of another table. Together at most 48.
+    #[prost(string, repeated, tag = "3")]
+    pub since: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, repeated, tag = "4")]
+    pub filled: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Asked {
+    #[prost(string, tag = "1")]
+    pub column: ::prost::alloc::string::String,
+    /// As in `Touched`: EMPTY, FALSE, TRUE, or a WORD or NUMBER with its hash.
+    #[prost(enumeration = "Form", tag = "2")]
+    pub form: i32,
+    #[prost(fixed64, tag = "3")]
+    pub hash: u64,
+}
+/// The learning statistics of one time bucket (`Stats.access`): who did what with which records, as tallies. Everybody is a
+/// pseudonym, and only while so few did a thing that it is not usual.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Deeds {
+    /// Requests of anybody the service named.
+    #[prost(uint64, tag = "1")]
+    pub requests: u64,
+    /// Names of columns of people, and of what other tables say of them; at most 64. What follows refers to them by place.
+    #[prost(string, repeated, tag = "2")]
+    pub traits: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// How many requests came from people with this value, of traits with at most 12 values. One without a form says that its trait
+    /// has more, or that there was too much to count of those who have it: it tells no sorts of people apart.
+    #[prost(message, repeated, tag = "3")]
+    pub asked: ::prost::alloc::vec::Vec<TraitValue>,
+    /// At most 64 people, those with the lowest pseudonyms, with what they have of `traits`: no words of those without a form in
+    /// `asked`, and of one that changed two.
+    #[prost(message, repeated, tag = "4")]
+    pub people: ::prost::alloc::vec::Vec<Person>,
+    #[prost(message, repeated, tag = "5")]
+    pub deeds: ::prost::alloc::vec::Vec<Deed>,
+    /// Who crossed which boundary, and was reported for it.
+    #[prost(message, repeated, tag = "6")]
+    pub crossings: ::prost::alloc::vec::Vec<Crossing>,
+    /// What records that name people by their `id` say of them, before any of it is known to tell sorts of people apart; at most 1024.
+    #[prost(message, repeated, tag = "7")]
+    pub said: ::prost::alloc::vec::Vec<Said>,
+    /// At most 512.
+    #[prost(message, repeated, tag = "8")]
+    pub ties: ::prost::alloc::vec::Vec<Tie>,
+    /// At most 256.
+    #[prost(message, repeated, tag = "9")]
+    pub nobody: ::prost::alloc::vec::Vec<Nobody>,
+}
+/// Which records of other tables say who somebody is: those of `kind` whose column `by` holds the person's `id` say it in `column`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Relation {
+    #[prost(string, tag = "1")]
+    pub kind: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub by: ::prost::alloc::string::String,
+    /// `id`: it is which records they are.
+    #[prost(string, tag = "3")]
+    pub column: ::prost::alloc::string::String,
+    /// It tells what sort of person somebody is, and which things are theirs.
+    #[prost(bool, tag = "4")]
+    pub sort: bool,
+    #[prost(bool, tag = "5")]
+    pub things: bool,
+    /// Since when it is remembered of whoever comes by, in Unix seconds; 0 while no statistics have it.
+    #[prost(int64, tag = "6")]
+    pub since: i64,
+    /// Those of `kind` are the ones that the records of this one name in its column: `by` is `id` then.
+    #[prost(message, optional, boxed, tag = "7")]
+    pub through: ::core::option::Option<::prost::alloc::boxed::Box<Relation>>,
+    /// Columns that hold the same in all records that name people so, and that (SOMETHING: only that they do), and those that are never empty. A
+    /// lookup that asks (`Missing`) for nothing else and finds none finds that there are none.
+    #[prost(message, repeated, tag = "8")]
+    pub fixed: ::prost::alloc::vec::Vec<Asked>,
+    #[prost(string, repeated, tag = "9")]
+    pub full: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+/// How often the things that records of other tables tie to somebody are those that a column of a kind of record names, where nothing of the
+/// person's own is.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Tie {
+    #[prost(message, optional, tag = "1")]
+    pub of: ::core::option::Option<Relation>,
+    #[prost(string, tag = "2")]
+    pub kind: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub column: ::prost::alloc::string::String,
+    /// Requests in which all were and those in which one was not, and how many people each are of, as in `TraitValue`.
+    #[prost(uint64, tag = "4")]
+    pub tied: u64,
+    #[prost(uint32, tag = "5")]
+    pub different: u32,
+    #[prost(fixed64, repeated, tag = "6")]
+    pub people: ::prost::alloc::vec::Vec<u64>,
+    #[prost(uint64, tag = "7")]
+    pub not: u64,
+    #[prost(uint32, tag = "8")]
+    pub not_different: u32,
+    #[prost(fixed64, repeated, tag = "9")]
+    pub not_people: ::prost::alloc::vec::Vec<u64>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Said {
+    #[prost(message, optional, tag = "1")]
+    pub of: ::core::option::Option<Relation>,
+    /// At most 32, each with how many people have it.
+    #[prost(message, repeated, tag = "2")]
+    pub values: ::prost::alloc::vec::Vec<TraitValue>,
+    /// There were more, or one was the number of something.
+    #[prost(bool, tag = "3")]
+    pub many: bool,
+    /// Of values that made room for others: how many people had them, as in `TraitValue`.
+    #[prost(uint32, tag = "4")]
+    pub left: u32,
+    #[prost(fixed64, repeated, tag = "5")]
+    pub left_people: ::prost::alloc::vec::Vec<u64>,
+    /// Once it ever was more than that there is something or nothing: at most 64 people, those with the lowest pseudonyms. For each how many records or
+    /// sets of records said it of them, at most 4, which those were and each one's place in `values`, and whether the same ones ever said something
+    /// else. Then those of them who ever had more records than are seen.
+    #[prost(fixed64, repeated, tag = "6")]
+    pub people: ::prost::alloc::vec::Vec<u64>,
+    #[prost(uint32, repeated, tag = "7")]
+    pub times: ::prost::alloc::vec::Vec<u32>,
+    #[prost(fixed32, repeated, tag = "8")]
+    pub records: ::prost::alloc::vec::Vec<u32>,
+    #[prost(uint32, repeated, tag = "9")]
+    pub had: ::prost::alloc::vec::Vec<u32>,
+    #[prost(bool, repeated, tag = "10")]
+    pub moved: ::prost::alloc::vec::Vec<bool>,
+    #[prost(fixed64, repeated, tag = "11")]
+    pub crowd: ::prost::alloc::vec::Vec<u64>,
+    /// It ever was empty.
+    #[prost(bool, tag = "12")]
+    pub empty: bool,
+}
+/// People of whom a lookup found no records of `kind`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Nobody {
+    #[prost(string, tag = "1")]
+    pub kind: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "2")]
+    pub of: ::core::option::Option<Missing>,
+    /// How many, as in `TraitValue`, and at most 64 with the lowest pseudonyms.
+    #[prost(uint32, tag = "3")]
+    pub different: u32,
+    #[prost(fixed64, repeated, tag = "4")]
+    pub people: ::prost::alloc::vec::Vec<u64>,
+    #[prost(fixed64, repeated, tag = "5")]
+    pub lowest: ::prost::alloc::vec::Vec<u64>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct TraitValue {
+    /// Place in `Deeds.traits`.
+    #[prost(uint32, tag = "1")]
+    pub of: u32,
+    #[prost(enumeration = "Form", tag = "2")]
+    pub form: i32,
+    #[prost(fixed64, tag = "3")]
+    pub hash: u64,
+    #[prost(uint64, tag = "4")]
+    pub requests: u64,
+    /// How many different people, 4 for more than 3, and up to 3 who they are.
+    #[prost(uint32, tag = "5")]
+    pub different: u32,
+    #[prost(fixed64, repeated, tag = "6")]
+    pub people: ::prost::alloc::vec::Vec<u64>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Person {
+    /// A pseudonym of the person's keyed hash that no other table has.
+    #[prost(fixed64, tag = "1")]
+    pub id: u64,
+    #[prost(message, repeated, tag = "2")]
+    pub traits: ::prost::alloc::vec::Vec<TraitValue>,
+}
+/// What people did with the records of one kind in requests of one operation, or with `did` unspecified that they asked for it.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Deed {
+    #[prost(string, tag = "1")]
+    pub operation: ::prost::alloc::string::String,
+    #[prost(enumeration = "Did", tag = "2")]
+    pub did: i32,
+    #[prost(string, tag = "3")]
+    pub kind: ::prost::alloc::string::String,
+    /// At most 96.
+    #[prost(message, repeated, tag = "4")]
+    pub columns: ::prost::alloc::vec::Vec<DeedColumn>,
+    /// The different values of the columns, at most 512.
+    #[prost(message, repeated, tag = "5")]
+    pub cells: ::prost::alloc::vec::Vec<DeedCell>,
+    /// Everybody, then those with one value of a trait with few.
+    #[prost(message, repeated, tag = "6")]
+    pub groups: ::prost::alloc::vec::Vec<DeedGroup>,
+    #[prost(message, repeated, tag = "7")]
+    pub differ: ::prost::alloc::vec::Vec<Differ>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeedColumn {
+    #[prost(string, tag = "1")]
+    pub name: ::prost::alloc::string::String,
+    /// The activity gave the value, a record did not hold it.
+    #[prost(bool, tag = "2")]
+    pub given: bool,
+    /// It has no states: it had more than 48, or a number beyond 9 or a key. Only whose it is was counted.
+    #[prost(bool, tag = "3")]
+    pub many: bool,
+}
+/// What is counted of a column of records: what its values are, or whose they are.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeedCell {
+    #[prost(uint32, tag = "1")]
+    pub column: u32,
+    #[prost(enumeration = "Form", tag = "2")]
+    pub form: i32,
+    /// 0 for whose they are.
+    #[prost(fixed64, tag = "3")]
+    pub hash: u64,
+    /// For whose they are: a bit for each place in `Deeds.traits` whose value was the same, and for each that was known of the person.
+    #[prost(bool, tag = "4")]
+    pub whose: bool,
+    #[prost(uint64, tag = "5")]
+    pub same: u64,
+    #[prost(uint64, tag = "6")]
+    pub of: u64,
+    /// And one for each that says something by records of another table (`Relation`) that nobody ever looked for of this person.
+    #[prost(uint64, tag = "7")]
+    pub unseen: u64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct DeedGroup {
+    /// Absent: everybody.
+    #[prost(message, optional, tag = "1")]
+    pub sort: ::core::option::Option<TraitValue>,
+    #[prost(uint64, tag = "2")]
+    pub requests: u64,
+    #[prost(uint64, tag = "3")]
+    pub records: u64,
+    /// As in `TraitValue`.
+    #[prost(uint32, tag = "4")]
+    pub different: u32,
+    #[prost(fixed64, repeated, tag = "5")]
+    pub people: ::prost::alloc::vec::Vec<u64>,
+    /// Places in `Deed.cells`, and for each how many records, how many of them a change was about alone, and how many people: of what a
+    /// record held, those of such a change.
+    #[prost(uint32, repeated, tag = "6")]
+    pub cells: ::prost::alloc::vec::Vec<u32>,
+    #[prost(uint64, repeated, tag = "7")]
+    pub n: ::prost::alloc::vec::Vec<u64>,
+    #[prost(uint64, repeated, tag = "8")]
+    pub alone: ::prost::alloc::vec::Vec<u64>,
+    #[prost(uint32, repeated, tag = "9")]
+    pub cell_different: ::prost::alloc::vec::Vec<u32>,
+    /// Who they are, of each cell with at most 3 in turn.
+    #[prost(fixed64, repeated, tag = "10")]
+    pub cell_people: ::prost::alloc::vec::Vec<u64>,
+    /// Everything but `sort` is as in an earlier group of the deed: that at this place, from 1. Nothing else is set then.
+    #[prost(uint32, tag = "11")]
+    pub like: u32,
+}
+/// How many different values of a trait the people had whose records a column names.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Differ {
+    #[prost(uint32, tag = "1")]
+    pub column: u32,
+    #[prost(uint32, tag = "2")]
+    pub of: u32,
+    #[prost(uint32, tag = "3")]
+    pub different: u32,
+    #[prost(fixed64, repeated, tag = "4")]
+    pub values: ::prost::alloc::vec::Vec<u64>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Crossing {
+    /// The boundary's: empty for one of all operations.
+    #[prost(string, tag = "1")]
+    pub operation: ::prost::alloc::string::String,
+    #[prost(enumeration = "Did", tag = "2")]
+    pub did: i32,
+    #[prost(string, tag = "3")]
+    pub kind: ::prost::alloc::string::String,
+    #[prost(enumeration = "Question", tag = "4")]
+    pub question: i32,
+    #[prost(string, tag = "5")]
+    pub column: ::prost::alloc::string::String,
+    #[prost(enumeration = "Form", tag = "6")]
+    pub form: i32,
+    #[prost(fixed64, tag = "7")]
+    pub hash: u64,
+    #[prost(string, tag = "8")]
+    pub sort: ::prost::alloc::string::String,
+    #[prost(enumeration = "Form", tag = "9")]
+    pub sort_form: i32,
+    #[prost(fixed64, tag = "10")]
+    pub sort_hash: u64,
+    /// At most 21, those with the lowest pseudonyms.
+    #[prost(fixed64, repeated, tag = "11")]
+    pub people: ::prost::alloc::vec::Vec<u64>,
+}
+/// What a profile knows of who may do what (`Section.access` of an `http` profile's `*` section): what never happens although,
+/// going by how often it happens elsewhere or to others, it would have.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Boundaries {
+    #[prost(uint64, tag = "1")]
+    pub requests: u64,
+    #[prost(message, repeated, tag = "2")]
+    pub boundaries: ::prost::alloc::vec::Vec<Boundary>,
+    /// Which records of other tables say what sort of person somebody is. The platform remembers it of everybody.
+    #[prost(message, repeated, tag = "3")]
+    pub relations: ::prost::alloc::vec::Vec<Relation>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct Boundary {
+    /// Empty: in every operation.
+    #[prost(string, tag = "1")]
+    pub operation: ::prost::alloc::string::String,
+    #[prost(enumeration = "Did", tag = "2")]
+    pub did: i32,
+    #[prost(string, tag = "3")]
+    pub kind: ::prost::alloc::string::String,
+    #[prost(enumeration = "Question", tag = "4")]
+    pub question: i32,
+    #[prost(string, tag = "5")]
+    pub column: ::prost::alloc::string::String,
+    /// The value that does not come: of whoever asks for ROLE, of the record for STATE and GIVEN. A GIVEN without a form is about any value.
+    #[prost(enumeration = "Form", tag = "6")]
+    pub form: i32,
+    #[prost(fixed64, tag = "7")]
+    pub hash: u64,
+    /// Of THEIRS and OWN: the columns of a person that say whose a record is.
+    #[prost(string, repeated, tag = "8")]
+    pub traits: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// It holds among people whose `sort` has this value; empty for everybody.
+    #[prost(string, tag = "9")]
+    pub sort: ::prost::alloc::string::String,
+    #[prost(enumeration = "Form", tag = "10")]
+    pub sort_form: i32,
+    #[prost(fixed64, tag = "11")]
+    pub sort_hash: u64,
+    /// Of so many, requests for ROLE and else records, so many would have been like that and so many were.
+    #[prost(uint64, tag = "12")]
+    pub total: u64,
+    #[prost(double, tag = "13")]
+    pub expected: f64,
+    #[prost(uint64, tag = "14")]
+    pub seen: u64,
+    /// Those who did it all the same: at most 2 pseudonyms.
+    #[prost(fixed64, repeated, tag = "15")]
+    pub people: ::prost::alloc::vec::Vec<u64>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum Did {
+    Unspecified = 0,
+    Read = 1,
+    Created = 2,
+    Changed = 3,
+    Deleted = 4,
+}
+impl Did {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "DID_UNSPECIFIED",
+            Self::Read => "DID_READ",
+            Self::Created => "DID_CREATED",
+            Self::Changed => "DID_CHANGED",
+            Self::Deleted => "DID_DELETED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "DID_UNSPECIFIED" => Some(Self::Unspecified),
+            "DID_READ" => Some(Self::Read),
+            "DID_CREATED" => Some(Self::Created),
+            "DID_CHANGED" => Some(Self::Changed),
+            "DID_DELETED" => Some(Self::Deleted),
+            _ => None,
+        }
+    }
+}
+/// What a value is, by its form alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum Form {
+    Unspecified = 0,
+    /// NULL or an empty text.
+    Empty = 1,
+    False = 2,
+    True = 3,
+    /// 1-32 bytes: a letter, then letters, digits, `_`, `-`, `.` and `:`, all letters small or all capital. Letters are a-z and those of
+    /// Latin-1 with an accent. A state is mostly one. Or 3-64 bytes that name a class: names of a-z, A-Z, digits and `_` with `\` between.
+    Word = 4,
+    /// A whole number of at most 18 digits, also when the database gave it as text, but not one with a zero in front.
+    Number = 5,
+    /// 16-64 letters of a-z and A-Z, digits, `-` and `_`, at least three digits among them: a UUID or another identifier.
+    Key = 6,
+    /// Anything else, such as a text, an amount or a time, and every value of a secret or redacted column that is not empty.
+    Something = 7,
+}
+impl Form {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "FORM_UNSPECIFIED",
+            Self::Empty => "FORM_EMPTY",
+            Self::False => "FORM_FALSE",
+            Self::True => "FORM_TRUE",
+            Self::Word => "FORM_WORD",
+            Self::Number => "FORM_NUMBER",
+            Self::Key => "FORM_KEY",
+            Self::Something => "FORM_SOMETHING",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "FORM_UNSPECIFIED" => Some(Self::Unspecified),
+            "FORM_EMPTY" => Some(Self::Empty),
+            "FORM_FALSE" => Some(Self::False),
+            "FORM_TRUE" => Some(Self::True),
+            "FORM_WORD" => Some(Self::Word),
+            "FORM_NUMBER" => Some(Self::Number),
+            "FORM_KEY" => Some(Self::Key),
+            "FORM_SOMETHING" => Some(Self::Something),
+            _ => None,
+        }
+    }
+}
+/// What is asked of a deed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum Question {
+    Unspecified = 0,
+    /// Do people of this sort do this?
+    Role = 1,
+    /// Can the record be somebody else's?
+    Theirs = 2,
+    /// Can the record be their own?
+    Own = 3,
+    /// Can the record be in this state?
+    State = 4,
+    /// Can a record get this value, or a value here at all?
+    Given = 5,
+}
+impl Question {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "QUESTION_UNSPECIFIED",
+            Self::Role => "QUESTION_ROLE",
+            Self::Theirs => "QUESTION_THEIRS",
+            Self::Own => "QUESTION_OWN",
+            Self::State => "QUESTION_STATE",
+            Self::Given => "QUESTION_GIVEN",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "QUESTION_UNSPECIFIED" => Some(Self::Unspecified),
+            "QUESTION_ROLE" => Some(Self::Role),
+            "QUESTION_THEIRS" => Some(Self::Theirs),
+            "QUESTION_OWN" => Some(Self::Own),
+            "QUESTION_STATE" => Some(Self::State),
+            "QUESTION_GIVEN" => Some(Self::Given),
+            _ => None,
+        }
+    }
+}
 /// One captured unit of activity (ADR 0002). Adapters (SDKs, log collectors, DB proxies) map their protocol onto
 /// this shape and serialize it; the `detect` engine decodes the parts by their encoding and never reads protocol fields.
 /// Each source's mapping is a convention in docs/contract.md, checked by the vectors in proto/vectors/.
@@ -117,11 +837,6 @@ pub struct Event {
     /// profile per node, source and peer (ADR 0002, ADR 0021).
     #[prost(string, tag = "6")]
     pub source: ::prost::alloc::string::String,
-    /// The text of the operation, from sensors of before `operation` held pairs; read only while `operation` is empty.
-    /// Temporary (ADR 0002, "Current implementation gaps").
-    #[deprecated]
-    #[prost(string, tag = "7")]
-    pub operation_text: ::prost::alloc::string::String,
     /// What the activity does, as low-cardinality pairs that are its identity together, in any order: `method=POST`
     /// and `route=/api/users/{id}` (docs/contract.md, "Operations", lists each source's keys). Values are templates,
     /// never raw values; what only describes the activity is a part. One profile section per operation. The engine
@@ -184,6 +899,10 @@ pub struct Event {
     /// `http` only: microseconds from `ts` until the response was complete; 0 when unknown. Not modeled.
     #[prost(uint64, tag = "22")]
     pub duration_us: u64,
+    /// `http` only: what the request did with which records, and for whom (ADR 0038). Never sealed: the observation carries what
+    /// may leave the host.
+    #[prost(message, optional, tag = "23")]
+    pub access: ::core::option::Option<Access>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SpanTiming {
@@ -596,6 +1315,9 @@ pub struct Report {
     /// Keyed hash of `Event.actor`, like `client_address_hash`.
     #[prost(string, tag = "17")]
     pub actor_hash: ::prost::alloc::string::String,
+    /// There were more findings than a report keeps (`DetectConfig.max_findings`): these say nothing of what was left out.
+    #[prost(bool, tag = "18")]
+    pub findings_cut: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Finding {
@@ -636,7 +1358,7 @@ pub struct Finding {
     /// What was expected, per detector.
     #[prost(
         oneof = "finding::Evidence",
-        tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25"
+        tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26"
     )]
     pub evidence: ::core::option::Option<finding::Evidence>,
 }
@@ -673,11 +1395,51 @@ pub mod finding {
         Sequence(super::SequenceEvidence),
         #[prost(message, tag = "25")]
         Traffic(super::TrafficEvidence),
+        #[prost(message, tag = "26")]
+        Access(super::AccessEvidence),
     }
 }
+/// The boundary that was crossed. Which record, value or person it was is not said.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct AccessEvidence {
+    #[prost(enumeration = "Question", tag = "1")]
+    pub question: i32,
+    /// UNSPECIFIED: the request itself, whatever it did.
+    #[prost(enumeration = "Did", tag = "2")]
+    pub did: i32,
+    #[prost(string, tag = "3")]
+    pub kind: ::prost::alloc::string::String,
+    /// Of the record, or of ROLE of whoever asked: a column of their own, or with a `.` in it what records of another table say of them (`Known.name`).
+    #[prost(string, tag = "4")]
+    pub column: ::prost::alloc::string::String,
+    /// What was found there. UNSPECIFIED for a GIVEN: any value.
+    #[prost(enumeration = "Form", tag = "5")]
+    pub form: i32,
+    /// Compared only with people who have the same value here, `sort_form` and `sort_hash`, called as `column` of ROLE; empty: with everybody.
+    #[prost(string, tag = "6")]
+    pub sort: ::prost::alloc::string::String,
+    /// Of THEIRS and OWN: what says of a person whose a record is, called as `column` of ROLE.
+    #[prost(string, repeated, tag = "7")]
+    pub traits: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Of so many, requests for ROLE and else records, so many would have been like this, going by how often it happens elsewhere or
+    /// to others, and so many were.
+    #[prost(uint64, tag = "8")]
+    pub total: u64,
+    #[prost(double, tag = "9")]
+    pub expected: f64,
+    #[prost(uint64, tag = "10")]
+    pub seen: u64,
+    /// Of the value found there as the observation has it, 0 without one.
+    #[prost(fixed64, tag = "11")]
+    pub hash: u64,
+    #[prost(enumeration = "Form", tag = "12")]
+    pub sort_form: i32,
+    #[prost(fixed64, tag = "13")]
+    pub sort_hash: u64,
+}
 /// How much was too much in one hour, or in 6 hours for VISITORS. The amount is that of the last time it was reported: when
-/// it passed the limit, went twice as far beyond it, or the hour closed. The enclosing report is of the last request counted
-/// in it by then.
+/// it passed the limit, went twice as far beyond it, or the hour closed, and of PROBES also when `refused` became all of
+/// them, no longer was or is no longer known. The enclosing report is of the last request counted in it by then.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct TrafficEvidence {
     #[prost(enumeration = "TrafficMeasure", tag = "1")]
@@ -727,10 +1489,11 @@ pub struct TrafficEvidence {
     pub window_seconds: u32,
     #[prost(string, tag = "17")]
     pub campaign: ::prost::alloc::string::String,
-    /// Of PROBES: how many of the operations were refused, how many addresses the client had, and the text of at most 8 of
-    /// the operations, the refused ones first.
-    #[prost(uint32, tag = "20")]
-    pub refused: u32,
+    /// Of PROBES: how many of the operations were refused every time, how many addresses the client had, and the text of at most 8
+    /// of the operations, those first, then the ones refused at least once. `refused` is absent when that is not known: not every
+    /// request of the client was followed, or the report is from before this was counted.
+    #[prost(uint32, optional, tag = "23")]
+    pub refused: ::core::option::Option<u32>,
     #[prost(uint32, tag = "21")]
     pub addresses: u32,
     #[prost(string, repeated, tag = "22")]
@@ -1051,6 +1814,10 @@ pub enum Detector {
     /// `Finding.key` says what names the client: `caller` for its address, or the key of its fingerprint;
     /// `Finding.observed_hash` is the hash of that value.
     ClientProbe = 22,
+    /// Somebody did what never happens although it could have (ADR 0038): what no other person of their sort does, with a record that
+    /// is not theirs, is their own, was in such a state or got such a value. `Finding.key` is `access.`, the question, what was done,
+    /// the kind of record and its column.
+    Access = 23,
 }
 impl Detector {
     /// String value of the enum field names used in the ProtoBuf definition.
@@ -1082,6 +1849,7 @@ impl Detector {
             Self::ServiceMix => "DETECTOR_SERVICE_MIX",
             Self::TenantVisitors => "DETECTOR_TENANT_VISITORS",
             Self::ClientProbe => "DETECTOR_CLIENT_PROBE",
+            Self::Access => "DETECTOR_ACCESS",
         }
     }
     /// Creates an enum from field names used in the ProtoBuf definition.
@@ -1110,6 +1878,7 @@ impl Detector {
             "DETECTOR_SERVICE_MIX" => Some(Self::ServiceMix),
             "DETECTOR_TENANT_VISITORS" => Some(Self::TenantVisitors),
             "DETECTOR_CLIENT_PROBE" => Some(Self::ClientProbe),
+            "DETECTOR_ACCESS" => Some(Self::Access),
             _ => None,
         }
     }
@@ -1321,7 +2090,7 @@ impl EffectOutcome {
 /// classes. Structure stays readable: the operation, field and container keys, shapes and service-origin values.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Observation {
-    /// Observation schema; currently 2. Observations of another schema are refused, but the platform reads 1.
+    /// Observation schema; currently 2. Observations of another schema are refused.
     #[prost(uint32, tag = "1")]
     pub schema: u32,
     /// Key of every hash in the observation.
@@ -1335,11 +2104,6 @@ pub struct Observation {
     pub ts: i64,
     #[prost(string, tag = "5")]
     pub source: ::prost::alloc::string::String,
-    /// The text of the operation in schema 1, which the platform still accepts; empty in schema 2. Temporary (ADR 0002,
-    /// "Current implementation gaps").
-    #[deprecated]
-    #[prost(string, tag = "6")]
-    pub operation_text: ::prost::alloc::string::String,
     /// `Event.operation` with identifier-like segments replaced by placeholders, or the operation its SQL statement
     /// names; `method` and `route`, or `job`, for a `trace` observation. Its text (docs/contract.md, "Operations") names
     /// the profile section, statistics and reports.
@@ -1391,6 +2155,9 @@ pub struct Observation {
     /// `Event.duration_us` of an `http` event; 0 when unknown or longer than a day.
     #[prost(uint64, tag = "23")]
     pub duration_us: u64,
+    /// `Event.access` of an `http` event that names whom it was for: names, forms and keyed hashes, no value.
+    #[prost(message, optional, tag = "24")]
+    pub access: ::core::option::Option<ObservedAccess>,
 }
 /// One pair of a client's fingerprint: the readable key, and the value keyed under `#fingerprint.` and the key.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1692,12 +2459,12 @@ pub mod capture {
         Binding(super::ConnectionBinding),
     }
 }
-/// A request of the sending service used a database connection (a sensor's SIGNAL_DATABASE_CONNECTION, forwarded by
-/// the agent). The platform keeps it hashed and joins the database's statements on that connection to the request
-/// (ADR 0021, point 8).
+/// From `ts` on, a request of the sending service uses a database connection, or none does (a sensor's
+/// SIGNAL_DATABASE_CONNECTION, forwarded by the agent). The platform keeps it hashed and joins the database's statements
+/// on that connection to the request (ADR 0021, point 8).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ConnectionBinding {
-    /// The request's key (`Event.request`).
+    /// The request's key (`Event.request`). Empty: the service holds the connection open, for no request.
     #[prost(string, tag = "1")]
     pub request: ::prost::alloc::string::String,
     /// The server the connection reached, normalized (docs/contract.md, "Server addresses").
@@ -1706,7 +2473,7 @@ pub struct ConnectionBinding {
     /// The server's id of the connection (`Connection.server_id`), not 0.
     #[prost(uint64, tag = "3")]
     pub connection: u64,
-    /// Unix millis when the sensor signaled it.
+    /// Unix millis when the sensor signaled it. 0: the producer does not know, never when it read the signal.
     #[prost(int64, tag = "4")]
     pub ts: i64,
     /// Stamped by the agent like `Event.process`.
@@ -1787,8 +2554,12 @@ pub struct RedactedResource {
 pub struct HashedBinding {
     #[prost(string, tag = "1")]
     pub server: ::prost::alloc::string::String,
+    /// Empty like `ConnectionBinding.request`.
     #[prost(string, tag = "2")]
     pub request: ::prost::alloc::string::String,
     #[prost(uint64, tag = "3")]
     pub connection: u64,
+    /// `ConnectionBinding.ts`; 0 when the producer does not know or send it.
+    #[prost(int64, tag = "4")]
+    pub ts: i64,
 }

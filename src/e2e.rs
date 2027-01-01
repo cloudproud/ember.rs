@@ -1,5 +1,7 @@
 //! The client against a local edge API: registration, signatures, sealing, retries and re-registration.
 
+mod access;
+
 use std::io::Read as _;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

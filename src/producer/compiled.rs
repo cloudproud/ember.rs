@@ -64,6 +64,11 @@ impl Producer {
         store.limiter(|host| &mut host.limits);
         let instance = linker.instantiate(&mut store, module).ok()?;
         instance.get_typed_func::<(), ()>(&mut store, "_initialize").ok()?.call(&mut store, ()).ok()?;
+        // An older core could seal a raw event without removing its access field.
+        let reads = instance.get_typed_func::<(), i32>(&mut store, "ember_producer_reads_access").ok()?;
+        if reads.call(&mut store, ()).ok()? == 0 {
+            return None;
+        }
         let new = instance.get_typed_func::<(i32, i32), i32>(&mut store, "ember_service_new").ok()?;
         let mut p = Producer {
             memory: instance.get_memory(&mut store, "memory")?,

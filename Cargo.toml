@@ -3,7 +3,7 @@ exclude = ["tools/gen"]
 
 [package]
 name = "ember"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Ember SDK for Rust: HTTP request capture and OpenTelemetry span export with local sealing"
@@ -64,6 +64,7 @@ axum = { version = "0.8", default-features = false, features = ["matched-path", 
 hkdf = "0.13"
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "with-serde"] }
 rsa = "0.10"
+rusqlite = { version = "0.37", features = ["bundled"] }
 getrandom = { version = "0.4", features = ["sys_rng"] }
 serde_json = "1"
 tokio = { version = "1.40", features = ["rt-multi-thread", "macros"] }
@@ -76,4 +77,8 @@ opt-level = 2
 
 [[example]]
 name = "smoke"
+required-features = ["axum"]
+
+[[example]]
+name = "access"
 required-features = ["axum"]

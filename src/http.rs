@@ -33,6 +33,18 @@ tokio::task_local! {
     static REQUEST: Arc<State>;
 }
 
+pub(crate) fn current_access() -> Option<crate::Access> {
+    REQUEST.try_with(|s| s.access.access()).ok().flatten()
+}
+
+/// Queries can run while streaming the response, after the handler future returned.
+pub(crate) fn during_response<T>(exchange: Option<&Exchange>, poll: impl FnOnce() -> T) -> T {
+    match exchange {
+        Some(x) => REQUEST.sync_scope(x.state.clone(), poll),
+        None => poll(),
+    }
+}
+
 /// Records the principal (user id, service account) the service authenticated for the current request. The
 /// request's event carries it and reports carry its keyed hash, so findings of one principal can be correlated.
 /// Call it from handlers or middleware inside the Ember middleware, in the request's task; the last call wins.
@@ -167,6 +179,7 @@ impl RequestInfo<'_> {
 
 /// What the request's task records while the handler runs, and the body prefix the adapters tap.
 pub(crate) struct State {
+    access: crate::access::Scope,
     principal: Mutex<Option<String>>,
     actor: Mutex<Option<String>>,
     fingerprint: Mutex<Vec<pb::KeyValue>>,
@@ -250,6 +263,17 @@ impl Client {
 }
 
 impl Exchange {
+    /// Like [`set_principal`], for a manually captured request. Takes precedence over the person's database id.
+    pub fn set_principal(&self, principal: impl Into<String>) {
+        *lock(&self.state.principal) = Some(principal.into());
+    }
+
+    /// A handle for recording a person, SQL statements and permissions on a manually captured request.
+    /// Returns `None` when [`Config::access`](crate::Config::access) is off.
+    pub fn access(&self) -> Option<crate::Access> {
+        self.state.access.access()
+    }
+
     /// Adds the next bytes of the request body. All of them count towards its size; those past
     /// [`Config::max_body_bytes`](crate::Config::max_body_bytes) are not kept.
     pub fn body(&self, chunk: &[u8]) {
@@ -322,6 +346,7 @@ impl Exchange {
         let mut x = Exchange {
             client: client.clone(),
             state: Arc::new(State {
+                access: crate::access::Scope::new(settings.access.clone()),
                 principal: Mutex::new(None),
                 actor: Mutex::new(None),
                 fingerprint: Mutex::new(fingerprint),
@@ -483,7 +508,9 @@ impl Exchange {
             body.data = tap.prefix[..tap.prefix.len().min(self.limit)].to_vec();
         }
         let fingerprint = std::mem::take(&mut *lock(&self.state.fingerprint));
-        let principal = lock(&self.state.principal).take().map(|p| valid_utf8(p.as_bytes()).into_owned());
+        let matched = status != 405 && self.route().is_some_and(|r| !r.is_empty());
+        let (id, access) = self.state.access.finish(matched);
+        let principal = lock(&self.state.principal).take().filter(|p| !p.is_empty()).or(id);
         let actor = match lock(&self.state.actor).take() {
             Some(a) => a,
             None => match &self.client.settings().actor.0 {
@@ -523,6 +550,7 @@ impl Exchange {
             ],
             client_address: self.client_address,
             principal: principal.unwrap_or_default(),
+            access,
             actor: cap_actor(&actor),
             fingerprint,
             duration_us: duration.as_micros() as u64,

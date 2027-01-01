@@ -233,7 +233,7 @@ impl<B: MessageBody> MessageBody for ResponseBody<B> {
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Bytes, B::Error>>> {
         let this = &mut *self;
-        let item = ready!(this.inner.as_mut().poll_next(cx));
+        let item = ready!(crate::http::during_response(this.finish.x.as_ref(), || this.inner.as_mut().poll_next(cx)));
         match &item {
             Some(Ok(data)) => this.finish.size += data.len() as u64,
             Some(Err(_)) | None => this.finish.done(),

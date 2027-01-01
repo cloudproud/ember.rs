@@ -73,7 +73,12 @@ pub(super) struct Producer {
 impl Producer {
     pub(super) fn new(registration: &[u8]) -> Option<Producer> {
         static RUNTIME: LazyLock<Option<Runtime>> = LazyLock::new(|| runtime(CORE));
-        let (store, instance) = start(RUNTIME.as_ref()?, MEMORY_LIMIT)?;
+        let (mut store, instance) = start(RUNTIME.as_ref()?, MEMORY_LIMIT)?;
+        // An older core could seal a raw event without removing its access field.
+        let reads = instance.get_typed_func::<(), i32>(&store, "ember_producer_reads_access").ok()?;
+        if reads.call(&mut store, ()).ok()? == 0 {
+            return None;
+        }
         let new = instance.get_typed_func::<(i32, i32), i32>(&store, "ember_service_new").ok()?;
         let mut p = Producer {
             memory: instance.get_memory(&store, "memory")?,

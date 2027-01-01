@@ -12,7 +12,7 @@ Add the SDK to your service with Rust 1.88 or newer:
 
 ```toml
 [dependencies]
-ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.9.0", features = ["axum"] }
+ember = { git = "https://github.com/cloudproud/ember.rs", tag = "v0.10.0", features = ["axum"] }
 ```
 
 The sealing module is embedded: builds need no protoc, CMake or downloads.
@@ -112,6 +112,81 @@ Add what else you know of the client's software with `ember::set_fingerprint("ap
 `set_principal`. The last call of a key wins. Never name a person or a session with it. A request holds at most 32 pairs.
 
 To send no fingerprint, redact it, the user agent included: `EMBER_REDACT="fingerprint, header.user-agent"`.
+
+## Who may do what
+
+To learn which roles normally do something and whose records they touch, Ember needs the signed-in person and
+the database's answers. A principal alone, SQL spans or a permission log can't tell it that. Ember compares
+successful requests on matched routes. It never grants or denies access. Keep your service's own checks in place.
+
+Inside the middleware, give `set_person` the columns authentication loaded. Use the database `id`, not a value
+from the request. Keep role, group and foreign-key columns under their own names. Record a permission if your
+service checks it, with its actual result. The name and table are readable: use constants, never a person's
+name, a record id or other data. Pass `""` when there is no table.
+
+```rust
+ember::set_person(&[("id", user.id.into()), ("role", (&user.role).into())]);
+let allowed = policy.can_list_orders(&user);
+ember::claim("orders.list", allowed, "orders");
+```
+
+At the driver boundary, call `record_statement` after each successful query, including those before `set_person`.
+Pass SQL with placeholders, the values you bound and the first rows in column order. For example, after a lookup
+by user id found one membership:
+
+```rust
+ember::record_statement(ember::Statement {
+    text: "SELECT team_id FROM memberships WHERE user_id = $1",
+    bound: &[user.id.into()],
+    columns: &["team_id"],
+    rows: &[&[team_id.into()]],
+    ..Default::default()
+});
+```
+
+Report an empty lookup too (`rows: &[]`, `count: 0`). A lookup that found no membership differs from a request
+that didn't look. Include the `team_id` on orders as well: the platform can then learn which orders belong to the
+person's teams, even across requests. For changes, pass the affected count and any `RETURNING` rows:
+
+```rust
+ember::record_statement(ember::Statement {
+    text: "UPDATE orders SET state = :state WHERE id = :id",
+    names: &["state", "id"],
+    bound: &["paid".into(), order_id.into()],
+    count: affected,
+    ..Default::default()
+});
+```
+
+- Set `mysql: true` for MySQL or MariaDB. Omit `names` for positional values. Preserve duplicate column labels;
+  if your driver merged them, leave the rows out and set `partial: true`. Pass the total `count` for a longer
+  result. Use `Value::Null` for SQL NULL, `Value::Other` for amounts, dates and binary or structured values.
+- The last `set_person` wins. `&[]` clears it. An integer, UUID or nonempty text `id` up to 256 bytes supplies
+  the principal unless `set_principal` set a nonempty one. Use the same stable principal across requests.
+  Relationship comparisons need an `id` that's a positive number or a key such as a UUID.
+- axum and actix-web provide the matched route. Other tower routers can insert
+  `ember::tower::MatchedRoute("/orders/{id}")` before the layer. With `Client::begin`, set `RequestHead::route`
+  and use `Exchange::access()` and `Exchange::set_principal`.
+- For a spawned task, take `ember::access()` in the request and move the returned `Option<Access>` into the task.
+  The handle has the same three methods. Join before responding: it doesn't keep the request alive.
+- `EMBER_ACCESS=false` or `Config::access(false)` disables all three calls, including the principal fallback.
+  `set_principal` still works. `EMBER_FRAMEWORK_TABLES=session,sessions` ignores those tables by default.
+  Replace the list with comma-separated names or `Config::framework_tables(["sessions", "jobs"])`.
+- Capture is bounded to 64 KiB, 64 statements (48 reads), 12 rows and 1,024 bindings per statement, and 32
+  distinct claims per request. Changes get room first. The producer uses up to 32 traits of the person.
+
+The embedded producer removes access before sealing. Neither SQL nor raw rows from these calls leave the
+process. Observations contain names, forms, keyed hashes and which references agree. Secret columns are hidden
+by default. Use `EMBER_REDACT="access.who.internal, access.orders.note"` to hide more; the person's own columns
+need separate rules. `access` hides the entire observation of access. An identity key also protects access
+hashes, separately from the principal. The principal is part of the HTTP event: without an identity key it is
+sealed as supplied. The development recorder omits access but writes the principal and HTTP data unredacted.
+
+Run the [axum and SQLite example](examples/access.rs) from this repository without a key or network connection:
+
+```sh
+cargo run --example access --features axum
+```
 
 ## Export spans
 
@@ -319,6 +394,12 @@ drops new items. Retries resend the same sealed bytes under the same idempotency
 items sent, refused, dropped and unsent. `Client::close` gives what is queued one attempt; dropping the last client
 handle stops without sending. Leave `Config::recorder` unset in production: it writes events without redaction.
 
+## Upgrade to v0.10.0
+
+Upgrade the platform to accept runtime v0.11.0 first. Both sealing engines check that the embedded producer
+understands access before accepting a batch. No separate runtime install or database library is required.
+Until you call `set_person`, no access is sent.
+
 ## Upgrade to v0.8.0
 
 - Events now hold the client's fingerprint and the request's duration. The platform must accept runtime v0.8.0 first.
@@ -352,7 +433,7 @@ It sends one synthetic request and waits until the platform accepts it.
 ## Development
 
 `make lint test` runs clippy for both runtimes, the contract vectors (connection keys, signatures, the HTTP mapping,
-redaction) and end-to-end tests against a local edge API that check registration, signatures, sealed evidence,
+access, redaction) and end-to-end tests against a local edge API that check registration, signatures, sealed evidence,
 redaction, retries and re-registration.
 
 The embedded edge-core and SQL WebAssembly modules, the generated protobuf types and the vectors come from the

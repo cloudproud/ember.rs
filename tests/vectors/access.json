@@ -1,0 +1,1927 @@
+{
+  "description": "Access vectors (docs/contract.md, \"Access\"): what a producer's observation says of an event's `access`. Each has `access`, an `ember.v1.Access`, the operator's redaction `rules` and `identity_key`, and `observed`, the `ember.v1.ObservedAccess` under the tenant key `hash_key` (hex), or null when the observation has none. Both are in the protobuf JSON mapping. Nothing of `access` is sealed.",
+  "hash_key": "0707070707070707070707070707070707070707070707070707070707070707",
+  "vectors": [
+    {
+      "name": "nobody is signed in",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}], "columns": ["id"]}, "text": "select * from \"letters\" where \"id\" = ? limit 1"}
+        ]
+      },
+      "observed": null
+    },
+    {
+      "name": "a person of whom only texts are known says nothing",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}], "columns": ["id"]}, "text": "select * from \"letters\" where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"text": "Jan Jansen"}, {"text": "jan@example.com"}, {}], "columns": ["name", "email", "phone"]}
+      },
+      "observed": null
+    },
+    {
+      "name": "what a value is by its form",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "310"}], "count": "1", "rows": {"cells": [{"number": "310"}, {}, {"text": ""}, {"truth": true}, {"truth": false}, {"text": "in_progress"}, {"text": "DRAFT"}, {"text": "Amsterdam"}, {"number": "0"}, {"number": "9"}, {"number": "10"}, {"number": "-3"}, {"text": "42"}, {"text": "007"}, {"text": "1234567890123456789"}, {"text": "6f1c2d3e-0a1b-4c5d-8e9f-001122334455"}, {"text": "waiting_for_reply"}, {"text": "12.50"}, {"text": "2026-12-30 10:00:00"}, {"text": "two words"}, {"text": "App\\Models\\Letter"}, {"text": "k-1234"}, {}], "columns": ["id", "none", "empty", "yes", "no", "state", "code", "name", "zero", "small", "ten", "minus", "digits", "padded", "long_number", "uuid", "word_of_16", "amount", "day", "note", "type", "api_key", "password"]}, "text": "select * from \"things\" where \"id\" = ? limit 1"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 7, 13, 14, 15, 7, 7, 7, 16, 7, 2], "columns": ["id", "none", "empty", "yes", "no", "state", "code", "name", "zero", "small", "ten", "minus", "digits", "padded", "long_number", "uuid", "word_of_16", "amount", "day", "note", "type", "api_key", "password"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_EMPTY", "FORM_TRUE", "FORM_FALSE", "FORM_WORD", "FORM_WORD", "FORM_SOMETHING", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_KEY", "FORM_KEY", "FORM_WORD", "FORM_WORD"], "hashes": ["0", "0", "0", "0", "17366835728816837368", "115062136921991396", "0", "15250748899960771820", "18151356805921575768", "0", "12458277377908432656", "0", "0", "0", "13547457869716926761", "897101289953431201"], "kind": "things", "met": [2196172134, 0, 0, 0, 0, 0, 0, 0, 1303124778, 826299406, 0, 764607741, 589199276, 2682295866, 0, 0], "records": ["62768263761152158"], "same": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "whose a record is",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}], "count": "1", "rows": {"cells": [{"number": "12"}, {"number": "12"}, {"number": "7"}, {"text": "12"}, {"number": "0"}, {"number": "7"}, {}], "columns": ["id", "patient_id", "practice_id", "author_id", "copies", "pages", "signed_at"]}, "text": "select * from \"letters\" where \"letters\".\"id\" = ? limit 1"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 1, 2, 1, 3, 4, 5], "columns": ["id", "patient_id", "practice_id", "author_id", "copies", "pages", "signed_at"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_EMPTY"], "hashes": ["0", "8993662145283570098", "8738098038286125237", "17795365662790787978", "0"], "kind": "letters", "met": [185301266, 2254558835, 0, 2254558835, 0], "records": ["7231223148856282505"], "same": [1, 2, 0, 2, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a key names its owner too",
+      "access": {
+        "statements": [
+          {"bound": [{"text": "0b1d4f5a-9c3e-4a7b-8d21-5f6e7a8b9c0d"}], "count": "1", "rows": {"cells": [{"text": "0b1d4f5a-9c3e-4a7b-8d21-5f6e7a8b9c0d"}, {"text": "9e107d9d-372b-4b6c-8c2f-1a2b3c4d5e6f"}], "columns": ["uuid", "owner"]}, "text": "select * from \"files\" where \"uuid\" = ?"}
+        ],
+        "who": {"cells": [{"text": "9e107d9d-372b-4b6c-8c2f-1a2b3c4d5e6f"}, {"text": "ADMIN"}], "columns": ["id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["uuid", "owner"], "count": "1", "did": "DID_READ", "forms": ["FORM_KEY", "FORM_KEY"], "hashes": ["0", "0"], "kind": "files", "met": [3451624440, 2945355727], "records": ["888924407946939074"], "same": [0, 1]}
+        ],
+        "who": [{"form": "FORM_KEY", "hash": "12596834795602699040", "name": "id"}, {"form": "FORM_WORD", "hash": "12760563154550026268", "name": "role"}]
+      }
+    },
+    {
+      "name": "a number is the same however the database gives it",
+      "access": {
+        "statements": [
+          {"bound": [{"text": "77"}], "count": "1", "rows": {"cells": [{"number": "77"}, {"text": "1234567890123456789"}, {"number": "42"}], "columns": ["id", "owner_id", "tenant"]}, "text": "select * from orders where id = ?"}
+        ],
+        "who": {"cells": [{"number": "1234567890123456789"}, {"text": "42"}], "columns": ["id", "tenant"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "owner_id", "tenant"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_KEY", "FORM_NUMBER"], "hashes": ["0", "0", "0"], "kind": "orders", "met": [2205618868, 2164114024, 3784426309], "records": ["7775916285944875099"], "same": [0, 1, 2]}
+        ],
+        "who": [{"form": "FORM_KEY", "hash": "2366823100509621017", "name": "id"}, {"form": "FORM_NUMBER", "hash": "3856130978778018948", "name": "tenant"}]
+      }
+    },
+    {
+      "name": "what the condition says for certain, of columns that did not come back",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "7"}, {"text": "open"}, {"text": "sale"}], "count": "2", "rows": {"cells": [{"number": "31"}, {"text": "10.00"}, {"number": "32"}, {"text": "12.00"}], "columns": ["id", "total"]}, "text": "select i.id, i.total from invoices i join customers c on c.id = i.customer_id where (i.company_id = $1 and (i.status = $2)) and i.kind in ($3) and i.paid = true and i.deleted_at is null order by i.id limit 5"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [false, false], "asked": [false, false], "cells": [1, 2, 3, 4, 5, 6, 7, 8, 2, 3, 4, 5, 6, 7], "columns": ["id", "total", "company_id", "status", "kind", "paid", "deleted_at"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING", "FORM_NUMBER", "FORM_WORD", "FORM_WORD", "FORM_TRUE", "FORM_EMPTY", "FORM_NUMBER"], "hashes": ["0", "0", "6607374669382508800", "17217393715438925685", "12542224056648757711", "0", "0", "0"], "kind": "invoices", "met": [77079005, 0, 2254558835, 0, 0, 0, 0, 156890618], "records": ["5594320760989168529", "3601219677660246714"], "same": [0, 0, 2, 0, 0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "alternatives are not certain, what stands beside them is",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"truth": true}, {"number": "7"}], "count": "1", "rows": {"cells": [{"number": "4"}], "columns": ["id"]}, "text": "select * from \"notes\" where (\"author_id\" = ? or \"shared\" = ?) and \"practice_id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "practice_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["3010169275588392801", "14810122827511147561"], "kind": "notes", "met": [3492225163, 2254558835], "records": ["2580926883078543727"], "same": [0, 2]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a count is a record of what was counted",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "99"}], "count": "1", "rows": {"cells": [{"number": "3"}], "columns": ["aggregate"]}, "text": "select count(*) as aggregate from \"letters\" where \"patient_id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["patient_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "letters", "met": [551271404], "records": ["2711198086460287438"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a change of what was read before: the state it was in and what it got",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"text": "draft"}, {}, {"number": "12"}], "columns": ["id", "status", "signed_at", "author_id"]}, "text": "select * from \"notes\" where \"id\" = ? limit 1"},
+          {"bound": [{"text": "signed"}, {"text": "2026-12-30 10:00:00"}, {"text": "2026-12-30 10:00:00"}, {"number": "5"}], "count": "1", "text": "update \"notes\" set \"status\" = ?, \"signed_at\" = ?, \"updated_at\" = ? where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4], "columns": ["id", "status", "signed_at", "author_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_EMPTY", "FORM_NUMBER"], "hashes": ["14396782112817826236", "9623357294554814941", "0", "0"], "kind": "notes", "met": [2253997580, 0, 0, 185301266], "records": ["15654291193846982905"], "same": [0, 0, 0, 1]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 2, 3, 4, 5, 6], "columns": ["status", "signed_at", "updated_at", "id", "status", "signed_at", "author_id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_SOMETHING", "FORM_NUMBER", "FORM_WORD", "FORM_EMPTY", "FORM_NUMBER"], "given": 3, "hashes": ["5174317129837327551", "0", "14396782112817826236", "9623357294554814941", "0", "0"], "kind": "notes", "met": [0, 0, 2253997580, 0, 0, 185301266], "records": ["15654291193846982905"], "same": [0, 0, 0, 0, 0, 1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a change without a read, of several",
+      "access": {
+        "statements": [
+          {"bound": [{"truth": true}, {"number": "5"}, {"number": "6"}, {"number": "7"}], "count": "2", "text": "update \"notes\" set \"archived\" = ? where \"id\" in (?, ?) and \"practice_id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [false, false], "asked": [false, false], "cells": [1, 2, 3, 1, 4, 3], "columns": ["archived", "id", "practice_id"], "count": "2", "did": "DID_CHANGED", "forms": ["FORM_TRUE", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "given": 1, "hashes": ["0", "14396782112817826236", "14810122827511147561", "3965105063718439878"], "kind": "notes", "met": [0, 2253997580, 2254558835, 2573279673], "records": ["15654291193846982905", "11087669335249223933"], "same": [0, 0, 2, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a change that names the record by something else",
+      "access": {
+        "statements": [
+          {"count": "2", "mysql": true, "rows": {"cells": [{"number": "3"}, {"text": "0"}, {"number": "12"}, {"number": "4"}, {"text": "1"}, {"number": "0"}], "columns": ["comment_ID", "comment_approved", "user_id"]}, "text": "SELECT comment_ID, comment_approved, user_id FROM wp_comments WHERE comment_ID IN (3,4)"},
+          {"count": "1", "mysql": true, "text": "UPDATE `wp_comments` SET `comment_approved` = '1' WHERE `comment_ID` = 3"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [false, false], "asked": [false, false], "cells": [1, 2, 3, 4, 5, 6], "columns": ["comment_id", "comment_approved", "user_id"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["4263636751034282690", "8071613298144910210", "0", "397631490101153290", "6485858275705674697", "17873322463615483530"], "kind": "wp_comments", "met": [2575508094, 0, 185301266, 3492225163, 231674264, 0], "records": ["15740115799748691847", "5435097530537186475"], "same": [0, 0, 1, 0, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4], "columns": ["comment_approved", "comment_id", "comment_approved", "user_id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "given": 1, "hashes": ["6485858275705674697", "4263636751034282690", "8071613298144910210", "0"], "kind": "wp_comments", "met": [231674264, 2575508094, 0, 185301266], "records": ["15740115799748691847"], "same": [0, 0, 0, 1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "what a change leaves as it was, computes or takes from elsewhere",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "9"}, {}, {"text": "admin"}, {"number": "3"}], "count": "1", "rows": {"cells": [{"number": "9"}, {"text": "admin"}], "columns": ["id", "role"]}, "text": "UPDATE users SET name = coalesce($2, name), role = coalesce($3, role), logins = logins + 1, plan = (SELECT plan FROM plans WHERE id = $4), locked = NULL WHERE id = $1::bigint RETURNING id, role"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 2, 3, 4], "columns": ["role", "logins", "plan", "locked", "id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_SOMETHING", "FORM_EMPTY", "FORM_NUMBER"], "given": 4, "hashes": ["13696660202858025737", "0", "0", "14518441741379547801"], "kind": "users", "met": [0, 0, 0, 1303124778], "records": ["11339876521862585402"], "same": [0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a deletion",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"text": "x"}], "count": "3", "text": "delete from \"sessions\" where \"user_id\" = ? and \"id\" <> ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [false], "asked": [false], "cells": [1], "columns": ["user_id"], "count": "3", "did": "DID_DELETED", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "sessions", "met": [185301266], "records": ["17439940138671096265"], "same": [1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a change and a deletion that met no record",
+      "access": {
+        "statements": [
+          {"bound": [{"text": "final"}, {"number": "4"}, {"text": "draft"}], "count": "0", "text": "update notes set status = ? where id = ? and status = ?"},
+          {"bound": [{"number": "4"}], "count": "0", "text": "delete from notes where id = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "what is created: several, with and without an id",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "1"}, {"number": "12"}, {"text": "question"}, {"text": "Hello there"}, {"number": "1"}, {"number": "13"}, {"text": "answer"}, {"text": "Hi you"}], "count": "2", "rows": {"cells": [{"number": "70"}, {"number": "71"}], "columns": ["id"]}, "text": "insert into \"messages\" (\"thread_id\", \"from_user_id\", \"kind\", \"body\") values (?, ?, ?, ?), (?, ?, ?, ?) returning \"id\""},
+          {"count": "1", "mysql": true, "text": "INSERT INTO `log` (`user_id`, `action`, `at`) VALUES (12, 'opened', NOW()) ON DUPLICATE KEY UPDATE `at` = NOW()"},
+          {"count": "1", "text": "insert into \"pairs\" select 1, 2"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [false, false], "asked": [false, false], "cells": [1, 2, 3, 4, 5, 1, 6, 7, 4, 8], "columns": ["thread_id", "from_user_id", "kind", "body", "id"], "count": "2", "did": "DID_CREATED", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD", "FORM_SOMETHING", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD", "FORM_NUMBER"], "given": 4, "hashes": ["4890156034632686483", "0", "18150737447746029142", "0", "0", "0", "12772528156194604899", "0"], "kind": "messages", "met": [231674264, 185301266, 0, 0, 3418535217, 2619643006, 0, 348525913], "records": ["9660405777231778241", "3659995997219631747"], "same": [0, 1, 0, 0, 0, 0, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["user_id", "action", "at"], "count": "1", "did": "DID_CREATED", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_SOMETHING"], "given": 3, "hashes": ["0", "17872085310008958925", "0"], "kind": "log", "met": [185301266, 0, 0], "records": ["0"], "same": [1, 0, 0]},
+          {"count": "1", "did": "DID_CREATED", "kind": "pairs"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "named placeholders",
+      "access": {
+        "statements": [
+          {"bound": [{"text": "open"}, {"number": "7"}], "count": "1", "mysql": true, "names": [":state", "company"], "rows": {"cells": [{"number": "8"}], "columns": ["id"]}, "text": "SELECT * FROM orders WHERE company = :company AND state = :state"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "company", "state"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["13708514924275707900", "4457655825422843950", "2784930379464409794"], "kind": "orders", "met": [979855410, 2254558835, 0], "records": ["4018428574055782491"], "same": [0, 2, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "placeholders written against an operator",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"number": "3"}, {"text": "note"}], "count": "1", "rows": {"cells": [{"number": "310"}], "columns": ["id"]}, "text": "select id,kind from letters where patient_id=? and practice_id>=? and kind=?"},
+          {"bound": [{"number": "1"}, {"text": "final"}, {"number": "12"}, {"number": "4"}], "count": "1", "text": "update notes set views=views+?,status=?,author_id=? where id=? and meta ?? 'open'"},
+          {"bound": [{"number": "4"}, {"text": "x"}], "count": "1", "mysql": true, "text": "delete from tags where note_id=? and name<>?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3], "columns": ["id", "patient_id", "kind"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "0", "6410226799952523377"], "kind": "letters", "met": [2196172134, 185301266, 0], "records": ["485781309684220337"], "same": [0, 1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4], "columns": ["views", "status", "author_id", "id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_SOMETHING", "FORM_WORD", "FORM_NUMBER", "FORM_NUMBER"], "given": 3, "hashes": ["0", "1707143175732941512", "0", "3010169275588392801"], "kind": "notes", "met": [0, 0, 185301266, 3492225163], "records": ["2580926883078543727"], "same": [0, 0, 1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["note_id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER"], "hashes": ["14082458991385487710"], "kind": "tags", "met": [3492225163], "records": ["15312877949075484901"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "of two columns with one name the first counts, and names are small",
+      "access": {
+        "statements": [
+          {"count": "1", "rows": {"cells": [{"number": "3"}, {"text": "open"}, {"number": "12"}], "columns": ["ID", "Status", "id"]}, "text": "SELECT o.*, u.* FROM shop.Orders o JOIN users u ON u.id = o.user_id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "status"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD"], "hashes": ["3782659187328834401", "17482847421087567149"], "kind": "Orders", "met": [2575508094, 0], "records": ["2829480494139304617"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "the same record read twice is one",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"text": "referral"}], "columns": ["id", "kind"]}, "text": "select * from \"letters\" where \"id\" = ?"},
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"text": "referral"}], "columns": ["id", "kind"]}, "text": "select * from \"letters\" where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "kind"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD"], "hashes": ["13013715732625067525", "4684196350116865001"], "kind": "letters", "met": [2253997580, 0], "records": ["357175164949806453"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "more records than are kept",
+      "access": {
+        "statements": [
+          {"count": "12", "rows": {"cells": [{"number": "0"}, {"number": "1"}, {"number": "2"}, {"number": "3"}, {"number": "4"}, {"number": "5"}, {"number": "6"}, {"number": "7"}, {"number": "8"}, {"number": "9"}, {"number": "10"}, {"number": "11"}], "columns": ["id"]}, "text": "select * from \"letters\" limit 12 offset 0"},
+          {"count": "12", "rows": {"cells": [{"number": "12"}, {"number": "13"}, {"number": "14"}, {"number": "15"}, {"number": "16"}, {"number": "17"}, {"number": "18"}, {"number": "19"}, {"number": "20"}, {"number": "21"}, {"number": "22"}, {"number": "23"}], "columns": ["id"]}, "text": "select * from \"letters\" limit 12 offset 12"},
+          {"count": "12", "rows": {"cells": [{"number": "24"}, {"number": "25"}, {"number": "26"}, {"number": "27"}, {"number": "28"}, {"number": "29"}, {"number": "30"}, {"number": "31"}, {"number": "32"}, {"number": "33"}, {"number": "34"}, {"number": "35"}], "columns": ["id"]}, "text": "select * from \"letters\" limit 12 offset 24"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false], "asked": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false], "cells": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], "columns": ["id"], "count": "36", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["15011627290631218890", "10970155478611595349", "353186643853578018", "2912851327417455578", "4797756171448937794", "13013715732625067525", "16946769644683557619", "17254282430278905118", "2477956221514287686", "5773577925242344926", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"], "kind": "letters", "met": [0, 231674264, 3219303687, 2575508094, 3492225163, 2253997580, 2573279673, 2254558835, 979855410, 1303124778, 826299406, 838373797, 185301266, 2619643006, 513894791, 481492111, 735834680, 2085795022, 2988015716, 2688124313, 62095010, 1241955926, 4003597245, 3581928968], "records": ["6049937943883418237", "1038370304140745543", "15103744915326306484", "11860109619757808749", "541755087162239697", "357175164949806453", "7554368513789103517", "2128994367268389330", "15778528156881204135", "15758152093511812080", "14591283333866883240", "9194915464996572420", "7231223148856282505", "3208042039383182924", "15471030769526576662", "6342733518548183360", "13478672994348719974", "5475360970519718989", "15621589261175990700", "160578319321464965", "1476443765089332369", "5719731360142465644", "17571164912783553801", "10594200705478417189"], "same": [0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "what is no read or change of records says nothing",
+      "access": {
+        "statements": [
+          {"count": "1", "rows": {"cells": [{"number": "1"}], "columns": ["1"]}, "text": "select 1"},
+          {"mysql": true, "text": "set names 'utf8mb4'"},
+          {"count": "1", "rows": {"cells": [{"number": "1"}], "columns": ["id"]}, "text": "with x as (select 1) select * from x"},
+          {"text": "begin"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a statement that has no end",
+      "access": {
+        "statements": [
+          {"text": "select * from letters where name = 'x"},
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}], "columns": ["id"]}, "text": "select * from \"letters\" where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["13013715732625067525"], "kind": "letters", "met": [2253997580], "records": ["357175164949806453"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "the operator's rules",
+      "rules": "access.patients !access.patients.ward access.**.kind access.who.role",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"text": "asthma"}, {"number": "12"}, {"text": "north"}], "columns": ["id", "diagnosis", "therapist_id", "ward"]}, "text": "select * from \"patients\" where \"id\" = ?"},
+          {"bound": [{"number": "6"}], "count": "1", "rows": {"cells": [{"number": "6"}, {"text": "referral"}, {"number": "12"}], "columns": ["id", "kind", "patient_id"]}, "text": "select * from \"letters\" where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 1, 1, 2], "columns": ["id", "diagnosis", "therapist_id", "ward"], "count": "1", "did": "DID_READ", "forms": ["FORM_SOMETHING", "FORM_WORD"], "hashes": ["0", "889127711128076630"], "kind": "patients", "met": [0, 0], "records": ["8087808197190422582"], "same": [0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "kind", "patient_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING", "FORM_NUMBER"], "hashes": ["16946769644683557619", "0", "0"], "kind": "letters", "met": [2573279673, 0, 185301266], "records": ["7554368513789103517"], "same": [0, 0, 1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a rule for all of it",
+      "rules": "access",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "6"}], "count": "1", "rows": {"cells": [{"number": "6"}], "columns": ["id"]}, "text": "select * from \"letters\" where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": null
+    },
+    {
+      "name": "what the service says it checked",
+      "access": {
+        "claims": [{"allowed": true, "kind": "letters", "name": "view"}, {"name": "manage-practice"}, {"name": ""}, {"allowed": true, "kind": "a\u0000b", "name": "x"}],
+        "statements": [
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}], "columns": ["id"]}, "text": "select * from \"letters\" where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "claims": [{"allowed": true, "kind": "letters", "name": "view"}, {"name": "manage-practice"}],
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["13013715732625067525"], "kind": "letters", "met": [2253997580], "records": ["357175164949806453"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "a sensor that left something out",
+      "access": {
+        "partial": true,
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"truth": true}, {"text": "Jan Jansen"}, {"text": "abc"}], "columns": ["id", "practice_id", "role", "active", "name", "remember_token"]}
+      },
+      "observed": {
+        "partial": true,
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_TRUE", "name": "active"}]
+      }
+    },
+    {
+      "name": "an expression without a name comes back under its own text, which is no column",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "31"}], "count": "1", "mysql": true, "rows": {"cells": [{"number": "31"}, {"text": "ann@example.com"}, {"text": "ann"}, {"number": "5"}, {"text": "member"}], "columns": ["id", "ann@example.com", "LOWER(name)", "5", "role"]}, "text": "SELECT id, 'ann@example.com', LOWER(name), 5, role FROM users WHERE id = ?"},
+          {"bound": [{"number": "32"}], "count": "1", "mysql": true, "rows": {"cells": [{"number": "32"}, {"text": "draft"}, {"text": "ann"}], "columns": ["id", "status", "ann"]}, "text": "SELECT *, 'ann' FROM letters WHERE id = ?"},
+          {"bound": [{"number": "33"}], "count": "1", "mysql": true, "rows": {"cells": [{"number": "33"}, {"text": "open"}], "columns": ["id", "status"]}, "text": "SELECT * FROM notes WHERE id = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "role"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "1227072596404592266"], "kind": "users", "met": [77079005, 0], "records": ["13432213045475867001"], "same": [0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "status"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "11720852960027491806"], "kind": "letters", "met": [156890618, 0], "records": ["8206551195157828502"], "same": [0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "status"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "5145073968405577925"], "kind": "notes", "met": [2327764325, 0], "records": ["15208326727455877809"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what comes back under another name is hidden with what it was made of",
+      "rules": "access.patients.diagnosis",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "31"}, {"text": "diabetes"}, {"text": "DIABETES"}, {"text": "referral"}], "columns": ["id", "d", "upper", "k"]}, "text": "select \"p\".\"id\", \"p\".\"diagnosis\" as \"d\", upper(\"p\".\"diagnosis\"), \"l\".\"kind\" \"k\" from \"letters\" as \"l\" join \"patients\" \"p\" on \"p\".\"id\" = \"l\".\"patient_id\" where \"l\".\"id\" = ?"},
+          {"bound": [{"number": "6"}], "count": "1", "rows": {"cells": [{"number": "6"}, {"number": "7"}, {"text": "sent"}], "columns": ["id", "c", "state"]}, "text": "select \"id\", \"otpCode\" as \"c\", \"state\" from \"codes\" where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4], "columns": ["patients_id", "patients_diagnosis", "kind", "id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING", "FORM_WORD", "FORM_NUMBER"], "hashes": ["0", "0", "4684196350116865001", "13013715732625067525"], "kind": "letters", "met": [77079005, 0, 0, 2253997580], "records": ["357175164949806453"], "same": [0, 0, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "otpcode", "state"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING", "FORM_WORD"], "hashes": ["9494289818921458979", "0", "3585530975300495280"], "kind": "codes", "met": [2573279673, 0, 0], "records": ["8161291770234639943"], "same": [0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a name is secret as it is written, not only in small letters",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "6"}, {"number": "7"}, {"text": "sent"}], "count": "1", "text": "insert into \"codes\" (\"id\", \"otpCode\", \"state\") values (?, ?, ?)"},
+          {"bound": [{"number": "8"}, {"number": "6"}], "count": "1", "text": "update \"codes\" set \"otpCode\" = ? where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "4"}, {"text": "assistant"}], "columns": ["id", "otpCode", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "otpcode", "state"], "count": "1", "did": "DID_CREATED", "forms": ["FORM_NUMBER", "FORM_SOMETHING", "FORM_WORD"], "given": 3, "hashes": ["9494289818921458979", "0", "3585530975300495280"], "kind": "codes", "met": [2573279673, 0, 0], "records": ["8161291770234639943"], "same": [0, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 1, 3], "columns": ["otpcode", "id", "otpcode", "state"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_SOMETHING", "FORM_NUMBER", "FORM_WORD"], "given": 1, "hashes": ["0", "9494289818921458979", "3585530975300495280"], "kind": "codes", "met": [0, 2573279673, 0], "records": ["8161291770234639943"], "same": [0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a statement that is closed, and a text of two",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "text": "delete from notes where owner_id = 12;"},
+          {"bound": [], "count": "3", "text": "update notes set status = 'done';"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "4"}], "columns": ["id"]}, "text": "select id from notes where id = 4; select id from users"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["owner_id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "notes", "met": [185301266], "records": ["9558874107478810596"], "same": [1]},
+          {"alone": [false], "asked": [false], "cells": [1], "columns": ["status"], "count": "3", "did": "DID_CHANGED", "forms": ["FORM_WORD"], "given": 1, "hashes": ["16117904183436520109"], "kind": "notes", "met": [0], "records": ["335993515280136697"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a value within parentheses, or cast to another type",
+      "access": {
+        "statements": [
+          {"bound": [{"text": "admin"}, {"text": "trial"}], "count": "1", "text": "update users set role = CAST(? AS text), plan = (?) where id = CAST(($1) AS bigint) and practice_id = (7)"},
+          {"bound": [{"text": "owner"}], "count": "1", "mysql": true, "text": "UPDATE users SET role = CONVERT(? USING utf8mb4), plan = CONVERT('gold', CHAR(8)), level = CAST(level + 1 AS UNSIGNED) WHERE id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true, true], "asked": [false, false], "cells": [1, 2, 0, 3, 4, 5, 6, 7, 8, 0], "columns": ["role", "plan", "level", "id", "practice_id"], "count": "2", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_WORD", "FORM_WORD", "FORM_NUMBER", "FORM_WORD", "FORM_WORD", "FORM_SOMETHING", "FORM_NUMBER"], "given": 3, "hashes": ["13696660202858025737", "12777633256020644145", "557330768427983704", "8346727750588147265", "7509985014812727450", "3098027902301345078", "0", "0"], "kind": "users", "met": [0, 0, 0, 2254558835, 0, 0, 0, 185301266], "records": ["166178033843049029", "2472952546667112633"], "same": [0, 0, 0, 2, 0, 0, 0, 1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what is created with SET",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}], "count": "1", "mysql": true, "text": "INSERT INTO `memberships` SET `user_id` = ?, `role` = 'owner' ON DUPLICATE KEY UPDATE `role` = 'x'"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["user_id", "role"], "count": "1", "did": "DID_CREATED", "forms": ["FORM_NUMBER", "FORM_WORD"], "given": 2, "hashes": ["0", "10270788090486137785"], "kind": "memberships", "met": [185301266, 0], "records": ["0"], "same": [1, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "more records created than rows are read",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "25", "text": "insert into tags (id, owner_id) values (100, 12), (101, 12), (102, 12), (103, 12), (104, 12), (105, 12), (106, 12), (107, 12), (108, 12), (109, 12), (110, 12), (111, 12), (112, 12), (113, 12), (114, 12), (115, 12), (116, 12), (117, 12), (118, 12), (119, 12), (120, 12), (121, 12), (122, 12), (123, 12), (124, 12)"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false], "asked": [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false], "cells": [1, 2, 3, 2, 4, 2, 5, 2, 6, 2, 7, 2, 8, 2, 9, 2, 10, 2, 11, 2, 12, 2, 13, 2, 14, 2, 15, 2, 16, 2, 17, 2, 18, 2, 19, 2, 20, 2, 21, 2, 22, 2, 23, 2, 24, 2, 25, 2], "columns": ["id", "owner_id"], "count": "25", "did": "DID_CREATED", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "given": 2, "hashes": ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"], "kind": "tags", "met": [1822750905, 185301266, 606102861, 1554967855, 408823263, 4131685748, 321265413, 2591642389, 2388128658, 1438706414, 2439397797, 184430493, 2187164337, 4284582993, 833538841, 1267924226, 3097605100, 1920761723, 3817141338, 251160577, 2398407592, 3264438269, 3242635599, 3813261026, 2909889015], "records": ["15904153649671599852", "6659966139817081388", "1300373610716424187", "17542727650746483368", "16865993273508467247", "15024891608872231469", "12389805460417349776", "291446643045179613", "9745537491277985248", "551241945684548518", "8387549387723860163", "40116089645067210", "16053060564136504189", "279519896945950980", "4469613529394161581", "13683762848616135583", "10859415666781572319", "11615312264213166779", "12771251401165963504", "6414470038972688009", "5075426283693141932", "13959364072445231396", "8812310562354821828", "3315479552695323118"], "same": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a change of a record that was read by half: what the condition asks is not known of it",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "7"}], "count": "1", "rows": {"cells": [{"number": "12"}, {"text": "open"}], "columns": ["customer_id", "status"]}, "text": "select customer_id, status from invoices where company_id = ?"},
+          {"bound": [{"text": "paid"}, {"number": "900"}, {"text": "open"}], "count": "1", "text": "update invoices set status = ? where id = ? and status = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["customer_id", "status", "company_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_NUMBER"], "hashes": ["0", "17217393715438925685", "6607374669382508800"], "kind": "invoices", "met": [185301266, 0, 2254558835], "records": ["7985796045632463424"], "same": [1, 0, 2]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["status", "id", "status"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER", "FORM_WORD"], "given": 1, "hashes": ["5688495545678342753", "0", "17217393715438925685"], "kind": "invoices", "met": [0, 2233188950, 0], "records": ["10389994170448295281"], "same": [0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what is asked of a table that is joined is said under the name of that table",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}], "count": "1", "rows": {"cells": [{"text": "12.50"}, {"number": "900"}], "columns": ["amount", "id"]}, "text": "select i.amount, i.id from invoices i join customers c on c.id = i.customer_id where c.id = ? and i.kind = 'credit' and state = 'open'"},
+          {"bound": [], "count": "1", "text": "update invoices set state = 'sent' from customers c where c.id = 12 and invoices.kind = 'credit'"},
+          {"bound": [], "count": "1", "mysql": true, "text": "DELETE i FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE c.id = 12 AND i.id = 901"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3, 4], "columns": ["amount", "id", "customers_id", "kind"], "count": "1", "did": "DID_READ", "forms": ["FORM_SOMETHING", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "0", "0", "6328022036394692630"], "kind": "invoices", "met": [0, 2233188950, 185301266, 0], "records": ["10389994170448295281"], "same": [0, 0, 1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4, 5], "columns": ["state", "amount", "id", "customers_id", "kind"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_SOMETHING", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "given": 1, "hashes": ["3721451875584711539", "0", "0", "0", "6328022036394692630"], "kind": "invoices", "met": [0, 0, 2233188950, 185301266, 0], "records": ["10389994170448295281"], "same": [0, 0, 0, 1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["customers_id", "id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["0", "0"], "kind": "invoices", "met": [185301266, 2516876704], "records": ["18365724253276784130"], "same": [1, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what one of two queries asks is not certain of what they bring together",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"number": "13"}], "count": "2", "rows": {"cells": [{"number": "900"}, {"number": "901"}], "columns": ["id"]}, "text": "select id from invoices where customer_id = ? union all select id from invoices where customer_id = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"count": "2", "did": "DID_READ", "kind": "invoices"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a record that is read again tells more of itself and takes no second place",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "2", "rows": {"cells": [{"number": "900"}, {"number": "12"}, {"number": "901"}, {"number": "13"}], "columns": ["id", "customer_id"]}, "text": "select id, customer_id from invoices limit 2"},
+          {"bound": [{"number": "901"}], "count": "1", "rows": {"cells": [{"number": "901"}, {"text": "paid"}], "columns": ["id", "status"]}, "text": "select id, status from invoices where id = ?"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"text": "open"}, {}], "columns": ["status", "note"]}, "text": "select status, note from drafts"},
+          {"bound": [], "count": "1", "rows": {"cells": [{}, {"text": "open"}], "columns": ["note", "status"]}, "text": "select note, status from drafts"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [false, true], "asked": [false, false], "cells": [1, 2, 0, 3, 4, 5], "columns": ["id", "customer_id", "status"], "count": "3", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "0", "0", "0", "5688495545678342753"], "kind": "invoices", "met": [2233188950, 185301266, 2516876704, 2619643006, 0], "records": ["10389994170448295281", "18365724253276784130"], "same": [0, 1, 0, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["status", "note"], "count": "2", "did": "DID_READ", "forms": ["FORM_WORD", "FORM_EMPTY"], "hashes": ["5709078028260120630", "0"], "kind": "drafts", "met": [0, 0], "records": ["7029846309889893037"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what comes back of a change is what the record became, not what it was",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "900"}], "count": "1", "rows": {"cells": [{"number": "900"}, {"text": "paid"}, {"number": "12"}], "columns": ["id", "status", "customer_id"]}, "text": "select id, status, customer_id from invoices where id = ?"},
+          {"bound": [{"number": "900"}], "count": "1", "rows": {"cells": [{"number": "900"}, {"text": "cancelled"}, {"text": "9.99"}], "columns": ["id", "status", "total"]}, "text": "update invoices set status = 'cancelled' where id = ? returning id, status, total"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "5"}, {"text": "sent"}, {"text": "referral"}], "columns": ["id", "status", "kind"]}, "text": "update letters set status = 'sent' where id = 5 and status = 'draft' returning *"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "status", "customer_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_NUMBER"], "hashes": ["0", "5688495545678342753", "0"], "kind": "invoices", "met": [2233188950, 0, 185301266], "records": ["10389994170448295281"], "same": [0, 0, 1]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4, 5], "columns": ["status", "id", "total", "status", "customer_id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER", "FORM_SOMETHING", "FORM_WORD", "FORM_NUMBER"], "given": 1, "hashes": ["1033530729339081742", "0", "0", "5688495545678342753", "0"], "kind": "invoices", "met": [0, 2233188950, 0, 0, 185301266], "records": ["10389994170448295281"], "same": [0, 0, 0, 0, 1]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4], "columns": ["status", "id", "kind", "status"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER", "FORM_WORD", "FORM_WORD"], "given": 1, "hashes": ["9169382017130580005", "13013715732625067525", "4684196350116865001", "11720852960027491806"], "kind": "letters", "met": [0, 2253997580, 0, 0], "records": ["357175164949806453"], "same": [0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a creation that created nothing",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "0", "text": "insert into grants (user_id, role) values (12, 'admin') on conflict do nothing"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "an empty text is not NULL",
+      "access": {
+        "statements": [
+          {"bound": [{"text": ""}, {}, {"number": "12"}], "count": "1", "text": "update users set nick = coalesce(?, nick), code = ifnull(?, code) where id = ?"},
+          {"bound": [], "count": "2", "mysql": true, "text": "delete from codes where user_id <=> NULL and kind = NULL and state = ''"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["nick", "id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_EMPTY", "FORM_NUMBER"], "given": 1, "hashes": ["0", "0"], "kind": "users", "met": [0, 185301266], "records": ["2472952546667112633"], "same": [0, 1]},
+          {"alone": [false], "asked": [false], "cells": [1, 1], "columns": ["user_id", "state"], "count": "2", "did": "DID_DELETED", "forms": ["FORM_EMPTY"], "hashes": ["0"], "kind": "codes", "met": [0], "records": ["345267552703332321"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "letters with an accent, and numbers below zero",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}, {"text": "cliënt"}, {"text": "CLIËNT"}, {"text": "Cliënt"}, {"text": "łódź"}, {"text": "a÷b"}, {"number": "-9"}, {"number": "-10"}, {"text": "-0"}, {"text": "-1"}], "columns": ["id", "a", "b", "c", "d", "e", "f", "g", "h", "i"]}, "text": "select * from people where id = 1"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"text": "cliënt"}], "columns": ["id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4, 4, 4, 5, 6, 4, 7], "columns": ["id", "a", "b", "c", "d", "e", "f", "g", "h", "i"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_WORD", "FORM_SOMETHING", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["4831529998800186552", "16734662726873970406", "12277141676883424707", "0", "3157551825129461154", "0", "13079283908302990835"], "kind": "people", "met": [231674264, 0, 0, 0, 0, 0, 0], "records": ["8503480914534395523"], "same": [0, 0, 0, 0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_WORD", "hash": "5342606965916025062", "name": "role"}]
+      }
+    },
+    {
+      "name": "a person of whom much is known",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}], "columns": ["id"]}, "text": "select id from letters where id = 1"}
+        ],
+        "who": {"cells": [{"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"text": "Some text"}, {"number": "0"}, {"number": "1"}, {"number": "2"}, {"number": "3"}, {"number": "4"}, {"number": "5"}, {"number": "6"}, {"number": "7"}, {"number": "8"}, {"number": "9"}, {"number": "10"}, {"number": "11"}, {"number": "12"}, {"number": "13"}, {"number": "14"}, {"number": "15"}, {"number": "16"}, {"number": "17"}, {"number": "18"}, {"number": "19"}, {"number": "20"}, {"number": "21"}, {"number": "22"}, {"number": "23"}, {"number": "24"}, {"number": "25"}, {"number": "26"}, {"number": "27"}, {"number": "28"}, {"number": "29"}, {"number": "30"}, {"number": "31"}, {"number": "32"}], "columns": ["text0", "text1", "text2", "text3", "text4", "text5", "text6", "text7", "text8", "text9", "text10", "text11", "text12", "text13", "text14", "text15", "text16", "text17", "text18", "text19", "text20", "text21", "text22", "text23", "text24", "text25", "text26", "text27", "text28", "text29", "text30", "text31", "text32", "text33", "text34", "text35", "text36", "text37", "text38", "text39", "text40", "text41", "text42", "text43", "text44", "text45", "text46", "text47", "text48", "text49", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["10970155478611595349"], "kind": "letters", "met": [0], "records": ["1038370304140745543"], "same": [2]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "8693852897446046984", "name": "t0"}, {"form": "FORM_NUMBER", "hash": "2066182045838918064", "name": "t1"}, {"form": "FORM_NUMBER", "hash": "10520510330085663390", "name": "t2"}, {"form": "FORM_NUMBER", "hash": "1058251457781456405", "name": "t3"}, {"form": "FORM_NUMBER", "hash": "7935708659919805978", "name": "t4"}, {"form": "FORM_NUMBER", "hash": "15757177704641830335", "name": "t5"}, {"form": "FORM_NUMBER", "hash": "10827807318210615920", "name": "t6"}, {"form": "FORM_NUMBER", "hash": "12871139084037484523", "name": "t7"}, {"form": "FORM_NUMBER", "hash": "9031892489747963052", "name": "t8"}, {"form": "FORM_NUMBER", "hash": "9220001832979085606", "name": "t9"}, {"form": "FORM_NUMBER", "hash": "15539094168608877001", "name": "t10"}, {"form": "FORM_NUMBER", "hash": "13278480994167032626", "name": "t11"}, {"form": "FORM_NUMBER", "hash": "18311996306331209707", "name": "t12"}, {"form": "FORM_NUMBER", "hash": "16482253508190673977", "name": "t13"}, {"form": "FORM_NUMBER", "hash": "17511753524633491272", "name": "t14"}, {"form": "FORM_NUMBER", "hash": "3457912080952995509", "name": "t15"}, {"form": "FORM_NUMBER", "hash": "12901493951209642348", "name": "t16"}, {"form": "FORM_NUMBER", "hash": "8585802757905339031", "name": "t17"}, {"form": "FORM_NUMBER", "hash": "3207421580319544529", "name": "t18"}, {"form": "FORM_NUMBER", "hash": "7637830467671439614", "name": "t19"}, {"form": "FORM_NUMBER", "hash": "14263027957136191740", "name": "t20"}, {"form": "FORM_NUMBER", "hash": "6339992890386743354", "name": "t21"}, {"form": "FORM_NUMBER", "hash": "98748192584715073", "name": "t22"}, {"form": "FORM_NUMBER", "hash": "8887063544759350115", "name": "t23"}, {"form": "FORM_NUMBER", "hash": "6461955669832460709", "name": "t24"}, {"form": "FORM_NUMBER", "hash": "13441409437875272001", "name": "t25"}, {"form": "FORM_NUMBER", "hash": "1780553265157646873", "name": "t26"}, {"form": "FORM_NUMBER", "hash": "3260170704189650296", "name": "t27"}, {"form": "FORM_NUMBER", "hash": "7381286418013158036", "name": "t28"}, {"form": "FORM_NUMBER", "hash": "12284616315799204416", "name": "t29"}, {"form": "FORM_NUMBER", "hash": "7423155593039047532", "name": "t30"}, {"form": "FORM_NUMBER", "hash": "1422345974657477085", "name": "t31"}]
+      }
+    },
+    {
+      "name": "a record with more columns than are kept",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "0"}, {"number": "1"}, {"number": "2"}, {"number": "3"}, {"number": "4"}, {"number": "5"}, {"number": "6"}, {"number": "7"}, {"number": "8"}, {"number": "9"}, {"number": "10"}, {"number": "11"}, {"number": "12"}, {"number": "13"}, {"number": "14"}, {"number": "15"}, {"number": "16"}, {"number": "17"}, {"number": "18"}, {"number": "19"}, {"number": "20"}, {"number": "21"}, {"number": "22"}, {"number": "23"}, {"number": "24"}, {"number": "25"}, {"number": "26"}, {"number": "27"}, {"number": "28"}, {"number": "29"}, {"number": "30"}, {"number": "31"}, {"number": "32"}, {"number": "33"}, {"number": "34"}, {"number": "35"}, {"number": "36"}, {"number": "37"}, {"number": "38"}, {"number": "39"}, {"number": "40"}, {"number": "41"}, {"number": "42"}, {"number": "43"}, {"number": "44"}, {"number": "45"}, {"number": "46"}, {"number": "47"}, {"number": "48"}], "columns": ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21", "c22", "c23", "c24", "c25", "c26", "c27", "c28", "c29", "c30", "c31", "c32", "c33", "c34", "c35", "c36", "c37", "c38", "c39", "c40", "c41", "c42", "c43", "c44", "c45", "c46", "c47", "c48"]}, "text": "select * from wide"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48], "columns": ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21", "c22", "c23", "c24", "c25", "c26", "c27", "c28", "c29", "c30", "c31", "c32", "c33", "c34", "c35", "c36", "c37", "c38", "c39", "c40", "c41", "c42", "c43", "c44", "c45", "c46", "c47"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["5634531558811752568", "4330531391948889374", "10462029062105561537", "1372018824008355111", "11149127170392391319", "6421597282509450792", "18294005706860264622", "18056851883180041891", "1588793395045168004", "16246278701629154183", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"], "kind": "wide", "met": [0, 231674264, 3219303687, 2575508094, 3492225163, 2253997580, 2573279673, 2254558835, 979855410, 1303124778, 826299406, 838373797, 185301266, 2619643006, 513894791, 481492111, 735834680, 2085795022, 2988015716, 2688124313, 62095010, 1241955926, 4003597245, 3581928968, 1448696388, 435249001, 2671097122, 2928054287, 96348628, 4012456298, 1997389722, 77079005, 156890618, 2327764325, 1252719713, 2473134871, 3157405281, 585917583, 2187908680, 2776852159, 730626158, 3260261160, 764607741, 2891626009, 4214144010, 797777716, 1472272685, 1531234062], "records": ["16873110571819593347"], "same": [0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a name with a dot",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"text": "open"}, {"number": "3"}], "columns": ["a.b", "id"]}, "text": "select \"a.b\", \"id\" from \"x.y\" where \"id\" = 3"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["a_b", "id"], "count": "1", "did": "DID_READ", "forms": ["FORM_WORD", "FORM_NUMBER"], "hashes": ["6248035407202198497", "1111072907589065687"], "kind": "x_y", "met": [0, 2575508094], "records": ["952968937232009193"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "parentheses beyond what is read",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "text": "delete from notes where ((((((((owner_id = 12))))))))"},
+          {"bound": [], "count": "1", "text": "delete from tags where (((((((owner_id = 12)))))))"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "count": "1", "did": "DID_DELETED", "kind": "notes", "records": ["335993515280136697"]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["owner_id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "tags", "met": [185301266], "records": ["5876383825290951334"], "same": [1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "queries that are brought together tell nothing but that they read",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"number": "31"}], "count": "2", "rows": {"cells": [{"text": "ann"}, {"text": "flu"}], "columns": ["nickname"]}, "text": "(select nickname from users where id = ?) union all (select diagnosis from patients where id = ?)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"text": "flu"}], "columns": ["nickname"]}, "text": "select nickname from (select nickname from users union select diagnosis from patients) as both"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"count": "2", "did": "DID_READ", "kind": "users"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "parentheses around a whole statement",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"text": "draft"}], "columns": ["id", "status"]}, "text": "((select id, status from letters where id = ?))"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "status"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD"], "hashes": ["13013715732625067525", "11720852960027491806"], "kind": "letters", "met": [2253997580, 0], "records": ["357175164949806453"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a rule reaches a column by the names that Ember gives, also behind another name",
+      "rules": "access.patient_info.diagnosis access.patients.condition",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}, {"text": "first"}, {"text": "flu"}], "columns": ["id", "kind", "diagnosis"]}, "text": "select \"v\".\"id\", \"v\".\"kind\", \"p\".\"diagnosis\" from \"visits\" \"v\" join \"patient.info\" \"p\" on \"p\".\"id\" = \"v\".\"patient_id\""},
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"text": "flu"}, {"number": "31"}, {"text": "regular"}], "columns": ["c", "id", "kind"]}, "text": "SELECT p.condition AS c, p.id, p.kind FROM patients p"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "kind", "patient_info_diagnosis"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_SOMETHING"], "hashes": ["3778621950281049012", "12375015147702778148", "0"], "kind": "visits", "met": [231674264, 0, 0], "records": ["18432835157856681023"], "same": [0, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["condition", "id", "kind"], "count": "1", "did": "DID_READ", "forms": ["FORM_SOMETHING", "FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "0", "14150201478050039495"], "kind": "patients", "met": [0, 77079005, 0], "records": ["5232231916270564974"], "same": [0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "columns of the person that have the text of an expression, the name of a value, or a secret behind them",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}], "count": "1", "rows": {"cells": [{"number": "12"}, {"number": "1234"}, {"number": "7"}], "columns": ["id", "c", "practice_id"]}, "text": "select \"id\", \"otpCode\" as \"c\", \"practice_id\" from \"users\" where \"id\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "1234"}, {"number": "7"}, {"number": "1"}, {"text": "ann"}, {"number": "5"}, {"number": "5"}, {}, {"text": "admin"}], "columns": ["id", "c", "practice_id", "email='ann@localhost'", "ann", "api.key", "5", "e-mail", "naïve_rôle"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "otpcode", "practice_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING", "FORM_NUMBER"], "hashes": ["0", "0", "8346727750588147265"], "kind": "users", "met": [185301266, 0, 2254558835], "records": ["2472952546667112633"], "same": [1, 0, 2]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "9267520817644971221", "name": "naïve_rôle"}, {"form": "FORM_EMPTY", "name": "e-mail"}]
+      }
+    },
+    {
+      "name": "nothing equals NULL, which takes no other value from a list",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}], "count": "1", "text": "delete from letters where owner_id in (?, null) and status = 'draft'"},
+          {"bound": [], "count": "1", "text": "delete from notes where owner_id = null"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["owner_id", "status"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "11720852960027491806"], "kind": "letters", "met": [185301266, 0], "records": ["13344083742949139802"], "same": [1, 0]},
+          {"alone": [true], "asked": [false], "count": "1", "did": "DID_DELETED", "kind": "notes", "records": ["335993515280136697"]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "an empty text is no NULL where records are told apart",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "2", "rows": {"cells": [{"number": "1"}, {}, {"number": "12"}, {"number": "2"}, {"text": ""}, {"number": "13"}], "columns": ["id", "code", "owner_id"]}, "text": "select id, code, owner_id from codes"},
+          {"bound": [], "count": "1", "text": "update codes set state = 'used' where code = ''"},
+          {"bound": [], "count": "1", "text": "delete from codes where code is null"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [false, false], "asked": [false, false], "cells": [1, 2, 3, 4, 2, 5], "columns": ["id", "code", "owner_id"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_EMPTY", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["2951260217463775155", "0", "0", "4307133997025425589", "0"], "kind": "codes", "met": [231674264, 0, 185301266, 3219303687, 2619643006], "records": ["1022924852824678319", "521592297775582582"], "same": [0, 0, 1, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4], "columns": ["state", "id", "code", "owner_id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER", "FORM_EMPTY", "FORM_NUMBER"], "given": 1, "hashes": ["12542404866809001439", "4307133997025425589", "0", "0"], "kind": "codes", "met": [0, 3219303687, 0, 2619643006], "records": ["521592297775582582"], "same": [0, 0, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "code", "owner_id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER", "FORM_EMPTY", "FORM_NUMBER"], "hashes": ["2951260217463775155", "0", "0"], "kind": "codes", "met": [231674264, 0, 185301266], "records": ["1022924852824678319"], "same": [0, 0, 1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "every comparison of one column holds",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "2", "rows": {"cells": [{"number": "1"}, {"number": "12"}, {"number": "2"}, {"number": "13"}], "columns": ["id", "owner_id"]}, "text": "select id, owner_id from letters"},
+          {"bound": [], "count": "1", "text": "update letters set status = 'sent' where id in (1, 2) and id = 2"},
+          {"bound": [], "count": "1", "text": "delete from letters where owner_id in (12, 13) and owner_id in (13, 14)"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [false, false], "asked": [false, false], "cells": [1, 2, 3, 4], "columns": ["id", "owner_id"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["10970155478611595349", "0", "353186643853578018", "0"], "kind": "letters", "met": [231674264, 185301266, 3219303687, 2619643006], "records": ["1038370304140745543", "15103744915326306484"], "same": [0, 1, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["status", "id", "owner_id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER", "FORM_NUMBER"], "given": 1, "hashes": ["9169382017130580005", "353186643853578018", "0"], "kind": "letters", "met": [0, 3219303687, 2619643006], "records": ["15103744915326306484"], "same": [0, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["status", "id", "owner_id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_WORD", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["9169382017130580005", "353186643853578018", "0"], "kind": "letters", "met": [0, 3219303687, 2619643006], "records": ["15103744915326306484"], "same": [0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "tables whose names differ by a capital",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "5"}], "columns": ["amount"]}, "text": "select \"i\".\"amount\" from \"invoices\" \"i\" join \"customers\" \"I\" on true where \"I\".\"owner_id\" = 12 and I.state = 'open'"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "5"}], "columns": ["amount"]}, "text": "select U.amount from users u where U.id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3], "columns": ["amount", "customers_owner_id", "state"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["16315997448808885445", "0", "17233967344050812747"], "kind": "invoices", "met": [2253997580, 185301266, 0], "records": ["16432321785461990533"], "same": [0, 1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["amount", "id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["14486541861127160654", "0"], "kind": "users", "met": [2253997580, 185301266], "records": ["2472952546667112633"], "same": [0, 1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "the condition has the id that does not come back of a change",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"number": "12"}, {"text": "paid"}], "columns": ["id", "owner_id", "status"]}, "text": "select id, owner_id, status from invoices where id = 7"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"text": "void"}], "columns": ["status"]}, "text": "update invoices set status = 'void' where id = 7 returning status"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "owner_id", "status"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["13513162077871301910", "0", "5688495545678342753"], "kind": "invoices", "met": [2254558835, 185301266, 0], "records": ["9242475324032317885"], "same": [2, 1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4], "columns": ["status", "id", "owner_id", "status"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "given": 1, "hashes": ["5898742359964591281", "13513162077871301910", "0", "5688495545678342753"], "kind": "invoices", "met": [0, 2254558835, 185301266, 0], "records": ["9242475324032317885"], "same": [0, 2, 1, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what the request did itself, and what the condition says, is newer than what it read",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"number": "12"}, {"text": "draft"}], "columns": ["id", "owner_id", "status"]}, "text": "select id, owner_id, status from invoices where id = 7"},
+          {"bound": [], "count": "1", "text": "update invoices set status = 'sent' where id = 7"},
+          {"bound": [], "count": "1", "text": "update invoices set status = 'paid' where id = 7"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"text": "void"}], "columns": ["id", "status"]}, "text": "update invoices set status = 'void' where id = 7 and status = 'overdue' returning id, status"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "owner_id", "status"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["13513162077871301910", "0", "6131968470139254358"], "kind": "invoices", "met": [2254558835, 185301266, 0], "records": ["9242475324032317885"], "same": [2, 1, 0]},
+          {"alone": [true, true, true], "asked": [false, false, false], "cells": [1, 2, 3, 4, 5, 2, 3, 1, 6, 2, 3, 7], "columns": ["status", "id", "owner_id", "status"], "count": "3", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD", "FORM_WORD", "FORM_WORD", "FORM_WORD"], "given": 1, "hashes": ["17745527977122360319", "13513162077871301910", "0", "6131968470139254358", "5688495545678342753", "5898742359964591281", "7519699891002004928"], "kind": "invoices", "met": [0, 2254558835, 185301266, 0, 0, 0, 0], "records": ["9242475324032317885", "9242475324032317885", "9242475324032317885"], "same": [0, 2, 1, 0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a record that became another's meanwhile is read as two",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"number": "12"}], "columns": ["id", "owner_id"]}, "text": "select * from notes where id = 7"},
+          {"bound": [], "count": "1", "text": "update notes set owner_id = 99 where id = 7"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"number": "99"}], "columns": ["id", "owner_id"]}, "text": "select * from notes where id = 7"},
+          {"bound": [], "count": "1", "text": "delete from notes where id = 7"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true, true], "asked": [false, false], "cells": [1, 2, 1, 3], "columns": ["id", "owner_id"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["7637197875702555110", "0", "0"], "kind": "notes", "met": [2254558835, 185301266, 551271404], "records": ["9592071545136523707", "9592071545136523707"], "same": [2, 1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["owner_id", "id", "owner_id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "given": 1, "hashes": ["0", "7637197875702555110", "0"], "kind": "notes", "met": [551271404, 2254558835, 185301266], "records": ["9592071545136523707"], "same": [0, 2, 1]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "owner_id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["7637197875702555110", "0"], "kind": "notes", "met": [2254558835, 551271404], "records": ["9592071545136523707"], "same": [2, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a condition that says more than can be read names no earlier record, unless by its id",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}, {"number": "12"}], "columns": ["id", "owner_id"]}, "text": "select id, owner_id from letters where owner_id = 12"},
+          {"bound": [], "count": "1", "text": "update letters set status = 'late' where owner_id = 12 and sent_at < now()"},
+          {"bound": [], "count": "1", "text": "delete from letters where id = 1 and sent_at < now()"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2], "columns": ["id", "owner_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["10970155478611595349", "0"], "kind": "letters", "met": [231674264, 185301266], "records": ["1038370304140745543"], "same": [0, 1]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["status", "owner_id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER"], "given": 1, "hashes": ["9971487849677779043", "0"], "kind": "letters", "met": [0, 185301266], "records": ["110594605582451326"], "same": [0, 1]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "owner_id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["10970155478611595349", "0"], "kind": "letters", "met": [231674264, 185301266], "records": ["1038370304140745543"], "same": [0, 1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "when fewer records were met than are listed nothing says which",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "2", "text": "delete from letters where id in (1, 2, 3)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "2"}], "columns": ["id"]}, "text": "insert into grants (id, user_id, role) values (1, 12, 'admin'), (2, 13, 'member') on conflict do nothing returning id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [false], "asked": [false], "count": "2", "did": "DID_DELETED", "kind": "letters", "records": ["2324114910274200591"]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_CREATED", "forms": ["FORM_NUMBER"], "hashes": ["5558127940485347045"], "kind": "grants", "met": [3219303687], "records": ["8947070599120273663"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a record that has its id from the database",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "77"}], "columns": ["id"]}, "text": "insert into notes default values returning id"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "78"}], "columns": ["id"]}, "text": "insert into notes (id, title) values (default, 'note') returning id"},
+          {"bound": [], "count": "2", "rows": {"cells": [{"number": "1"}, {"number": "2"}], "columns": ["id"]}, "text": "insert into archive select * from notes returning id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true, true], "asked": [false, false], "cells": [0, 1, 2, 3], "columns": ["title", "id"], "count": "2", "did": "DID_CREATED", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_NUMBER"], "given": 1, "hashes": ["0", "10420422958838116077", "0"], "kind": "notes", "met": [3379221307, 0, 1740097852], "records": ["11005352735575528299", "3252583934052317402"], "same": [0, 0, 0]},
+          {"alone": [false, false], "asked": [false, false], "cells": [1, 2], "columns": ["id"], "count": "2", "did": "DID_CREATED", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["15704576718427569457", "10616972296950593841"], "kind": "archive", "met": [231674264, 3219303687], "records": ["3707759395503133772", "17456463618594164607"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "an identifier in capitals",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"text": "01ARZ3NDEKTSV4RRFFQ69G5FAV"}, {"text": "ABCDEFGHIJKLMNOP"}, {"text": "ABCDEFGHIJKLM123"}], "columns": ["id", "kind", "owner"]}, "text": "select * from files where owner = 12"}
+        ],
+        "who": {"cells": [{"text": "ABCDEFGHIJKLM123"}, {"text": "member"}], "columns": ["id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "kind", "owner"], "count": "1", "did": "DID_READ", "forms": ["FORM_KEY", "FORM_WORD", "FORM_KEY"], "hashes": ["0", "12607526736283766519", "0"], "kind": "files", "met": [126463546, 0, 3385999684], "records": ["4545944120836316220"], "same": [0, 0, 1]}
+        ],
+        "who": [{"form": "FORM_KEY", "hash": "15660958913433549723", "name": "id"}, {"form": "FORM_WORD", "hash": "8019290519836144131", "name": "role"}]
+      }
+    },
+    {
+      "name": "more conditions than are kept",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "text": "delete from wide where c0 = 0 and c1 = 1 and c2 = 2 and c3 = 3 and c4 = 4 and c5 = 5 and c6 = 6 and c7 = 7 and c8 = 8 and c9 = 9 and c10 = 0 and c11 = 1 and c12 = 2 and c13 = 3 and c14 = 4 and c15 = 5 and c16 = 6 and c17 = 7 and c18 = 8 and c19 = 9 and c20 = 0 and c21 = 1 and c22 = 2 and c23 = 3 and c24 = 4 and c25 = 5 and c26 = 6 and c27 = 7 and c28 = 8 and c29 = 9 and c30 = 0 and c31 = 1 and c32 = 2 and c33 = 3 and c34 = 4 and c35 = 5 and c36 = 6 and c37 = 7 and c38 = 8 and c39 = 9 and c40 = 0 and c41 = 1 and c42 = 2 and c43 = 3 and c44 = 4 and c45 = 5 and c46 = 6 and c47 = 7 and c48 = 8"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48], "columns": ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21", "c22", "c23", "c24", "c25", "c26", "c27", "c28", "c29", "c30", "c31", "c32", "c33", "c34", "c35", "c36", "c37", "c38", "c39", "c40", "c41", "c42", "c43", "c44", "c45", "c46", "c47"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["5634531558811752568", "4330531391948889374", "10462029062105561537", "1372018824008355111", "11149127170392391319", "6421597282509450792", "18294005706860264622", "18056851883180041891", "1588793395045168004", "16246278701629154183", "17217101703994462404", "3236402966369572310", "383969126599319817", "16013730174402663077", "13057359416797672188", "3780650940842991629", "7851630305501636473", "10215378471298924919", "8017855332111842747", "16036145221832920774", "14973772063131007189", "5423827981210205978", "17963395078597816614", "5847830244484174548", "17986087171767298199", "13109194029419522766", "12764958867414311527", "12299388066733575058", "12877433436822074874", "12611079136656003644", "5880158450452206269", "9284949418219193104", "7441474668298981072", "1494975726357828896", "3086553263600336460", "7245284092529498515", "1706940168337397784", "13687619072188315520", "5080697112517758562", "7532807255561910658", "11058715323654895059", "984239632479556265", "486278132276592706", "5444956568094002183", "17817072669156670302", "3298474790120922809", "5221865350119402634", "1100011609774386040"], "kind": "wide", "met": [0, 231674264, 3219303687, 2575508094, 3492225163, 2253997580, 2573279673, 2254558835, 979855410, 1303124778, 0, 231674264, 3219303687, 2575508094, 3492225163, 2253997580, 2573279673, 2254558835, 979855410, 1303124778, 0, 231674264, 3219303687, 2575508094, 3492225163, 2253997580, 2573279673, 2254558835, 979855410, 1303124778, 0, 231674264, 3219303687, 2575508094, 3492225163, 2253997580, 2573279673, 2254558835, 979855410, 1303124778, 0, 231674264, 3219303687, 2575508094, 3492225163, 2253997580, 2573279673, 2254558835], "records": ["13547790622474801138"], "same": [0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "with an identity key only the operator can tell who and which it was",
+      "identity_key": "0123456789abcdef0123456789abcdef",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "5"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"number": "12"}, {"text": "draft"}], "columns": ["id", "owner_id", "status"]}, "text": "select * from letters where id = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "owner_id", "status"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["10087747660993341160", "0", "8938129742073138488"], "kind": "letters", "met": [4015620961, 3636501192, 0], "records": ["5693908538521938142"], "same": [0, 1, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "1376195487572467319", "name": "id"}, {"form": "FORM_NUMBER", "hash": "1964408250535917453", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "5894616749707292930", "name": "role"}]
+      }
+    },
+    {
+      "name": "a reserved word behind a dot is a name",
+      "rules": "access.condition.diagnosis",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"number": "31"}, {"text": "stable"}, {"number": "2"}, {"text": "ann"}], "columns": ["id", "condition", "order", "ann"]}, "text": "SELECT p.*, p.condition, p.order, 'ann' FROM patients p"},
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"number": "12"}, {"text": "yes"}, {"text": "ward"}], "columns": ["owner_id", "union", "from"]}, "text": "SELECT p.owner_id, p.union, p.from FROM patients p WHERE p.select = 3"},
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"number": "4"}, {"text": "flu"}], "columns": ["id", "diagnosis"]}, "text": "SELECT id, diagnosis FROM clinic.condition"},
+          {"bound": [], "count": "1", "mysql": true, "text": "UPDATE shop.order SET state = 'sent' WHERE id = 5"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true, true], "asked": [false, false], "cells": [1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 4, 5, 6, 7], "columns": ["id", "condition", "order", "owner_id", "union", "from", "select"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD", "FORM_WORD", "FORM_NUMBER"], "hashes": ["0", "12297854118621572341", "12722497985380503139", "0", "16099274643221544466", "2890214970889420886", "1881025183009722148"], "kind": "patients", "met": [77079005, 0, 3219303687, 185301266, 0, 0, 2575508094], "records": ["5232231916270564974", "11158595824198783752"], "same": [0, 0, 0, 1, 0, 0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "diagnosis"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING"], "hashes": ["6601242341966091657", "0"], "kind": "condition", "met": [3492225163, 0], "records": ["9735337672211700309"], "same": [0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["state", "id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER"], "given": 1, "hashes": ["15071031973257698758", "5114713834363000217"], "kind": "order", "met": [0, 2253997580], "records": ["8755714965104232815"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a name is secret as Ember gives it too",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}, {"truth": true}, {"truth": true}], "columns": ["id", "api.key", "k"]}, "text": "select \"id\", \"api.key\", \"api.key\" as \"k\" from \"settings\""}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "api_key"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING"], "hashes": ["12922003698908881669", "0"], "kind": "settings", "met": [231674264, 0], "records": ["12156646285387535331"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a statement with a name that no schema has is left out",
+      "rules": "access.private*.diagnosis",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}, {"truth": true}], "columns": ["id", "diagnosis"]}, "text": "select \"v\".\"id\", \"p\".\"diagnosis\" from \"visits\" \"v\" join \"private\tdata\" \"p\" on true"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "2"}], "columns": ["id"]}, "text": "select id from visits where id = 2"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["17938303043300370985"], "kind": "visits", "met": [3219303687], "records": ["11932188306894519647"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a statement within many parentheses",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"number": "99"}], "columns": ["id", "owner_id"]}, "text": "((((((((((((select id, owner_id from invoices where id = 7))))))))))))"},
+          {"bound": [], "count": "1", "text": "delete from notes where (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((id = 1)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "owner_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["13513162077871301910", "0"], "kind": "invoices", "met": [2254558835, 551271404], "records": ["9242475324032317885"], "same": [2, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a record that was deleted is not changed later",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "50"}, {"number": "99"}, {"text": "red"}], "columns": ["id", "owner_id", "color"]}, "text": "select id, owner_id, color from notes where id = 50"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "51"}, {"number": "12"}, {"text": "red"}], "columns": ["id", "owner_id", "color"]}, "text": "select id, owner_id, color from notes where id = 51"},
+          {"bound": [], "count": "1", "text": "delete from notes where id in (51)"},
+          {"bound": [], "count": "1", "text": "update notes set color = 'blue' where color = 'red'"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true, true], "asked": [false, false], "cells": [1, 2, 3, 4, 5, 3], "columns": ["id", "owner_id", "color"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["0", "0", "14682784082947009554", "0", "0"], "kind": "notes", "met": [3893573323, 551271404, 0, 1850138747, 185301266], "records": ["11699085203347291020", "13099767139392777289"], "same": [0, 0, 0, 0, 1]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "owner_id", "color"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "0", "14682784082947009554"], "kind": "notes", "met": [1850138747, 185301266, 0], "records": ["13099767139392777289"], "same": [0, 1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4], "columns": ["color", "id", "owner_id", "color"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_WORD", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "given": 1, "hashes": ["10894322672629946190", "0", "0", "14682784082947009554"], "kind": "notes", "met": [0, 3893573323, 551271404, 0], "records": ["11699085203347291020"], "same": [0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "fewer records created than are listed, more than are kept",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "24", "text": "insert into notes (id, owner_id) values (7, 12), (8, 12), (9, 12), (10, 12), (11, 12), (12, 12), (13, 12), (14, 12), (15, 12), (16, 12), (17, 12), (18, 12), (19, 12), (20, 12), (21, 12), (22, 12), (23, 12), (24, 12), (25, 12), (26, 12), (27, 12), (28, 12), (29, 12), (30, 12), (31, 12) on conflict do nothing"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "partial": true,
+        "touched": [
+          {"count": "24", "did": "DID_CREATED", "kind": "notes"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a name that the statement gives to something else than a column says nothing",
+      "rules": "access.patients.diagnosis",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"number": "31"}, {"text": "flu"}], "columns": ["id", "status"]}, "text": "SELECT id, diagnosis AS 'status' FROM patients WHERE status = 'open'"},
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"number": "31"}, {"text": "flu"}, {"text": "north"}], "columns": ["id", "status", "ward"]}, "text": "SELECT *, diagnosis AS 'status' FROM patients"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "31"}, {"text": "open"}, {"text": "flu"}, {"text": "flu"}], "columns": ["id", "status", "first_value", "lower"]}, "text": "select id, status, first_value(diagnosis) over w, lower(diagnosis)::character varying from patients window w as (order by id)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "31"}, {"text": "flu"}, {"text": "open"}, {"text": "2026-12-31"}, {"number": "3"}], "columns": ["id", "note", "status", "day", "count"]}, "text": "select id, diagnosis || '' as note, status::text, created_at::date as day, count(status) from patients group by 1"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true, true], "asked": [false, false], "cells": [1, 2, 3, 4, 2, 0, 0, 0, 0, 0], "columns": ["id", "diagnosis", "status", "ward", "created_at"], "count": "4", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING", "FORM_WORD", "FORM_WORD"], "hashes": ["0", "0", "8708486678803227716", "889127711128076630"], "kind": "patients", "met": [77079005, 0, 0, 0], "records": ["5232231916270564974", "5003076612248604416"], "same": [0, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a column has the name of its table, also where it comes back under another",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "7"}], "count": "1", "rows": {"cells": [{"number": "7"}, {"text": "open"}, {"number": "12"}], "columns": ["id_1", "status_2", "owner_id_3"]}, "text": "SELECT t0.id AS id_1, t0.status AS status_2, t0.owner_id AS owner_id_3 FROM orders t0 WHERE t0.id = ?"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "3"}, {"text": "editor"}, {"number": "12"}, {"number": "900"}], "columns": ["id", "name", "pivot_user_id", "key"]}, "text": "select \"roles\".*, \"role_user\".\"user_id\" as \"pivot_user_id\", \"role_user\".\"id\" as \"key\" from \"roles\" inner join \"role_user\" on \"roles\".\"id\" = \"role_user\".\"role_id\""},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "12"}, {"text": "paid"}, {"text": "open"}], "columns": ["id", "state", "status"]}, "text": "select id, owner_id as id, status as state, state as status from invoices"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "status", "owner_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_NUMBER"], "hashes": ["15934810299607262288", "2094190528281067840", "0"], "kind": "orders", "met": [2254558835, 0, 185301266], "records": ["17805925000032777336"], "same": [2, 0, 1]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4], "columns": ["id", "name", "role_user_user_id", "role_user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["7949216808686726351", "6142289751145356673", "0", "0"], "kind": "roles", "met": [2575508094, 0, 185301266, 2233188950], "records": ["12391132291500618227"], "same": [0, 0, 1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["owner_id", "status", "state"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_WORD"], "hashes": ["0", "5688495545678342753", "17233967344050812747"], "kind": "invoices", "met": [185301266, 0, 0], "records": ["4717895449731847468"], "same": [1, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what a query inside it gives a name to is no column of its table",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "31"}, {"text": "member"}, {"number": "31"}, {"text": "ann"}], "columns": ["id", "role", "user_id", "nick"]}, "text": "select * from users u join (select user_id, 'ann' as nick from codes) x on x.user_id = u.id"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "31"}, {"text": "member"}, {"text": "sent"}], "columns": ["id", "role", "code"]}, "text": "select u.*, x.c as code from users u join (select user_id, state as c from codes) x on x.user_id = u.id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true, true], "asked": [false, false], "cells": [0, 0, 1, 2], "columns": ["id", "role"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "1227072596404592266"], "kind": "users", "met": [77079005, 0], "records": ["15813682770056831494", "13432213045475867001"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "the person has no column under a name that can stand for a secret",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "12"}, {"text": "gold"}, {"number": "1234"}], "columns": ["id", "plan", "code"]}, "text": "select u.id, u.plan, x.c as code from users u join (select user_id, \"otpCode\" as c from codes) x on x.user_id = u.id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"text": "gold"}, {"number": "1234"}, {"text": "assistant"}], "columns": ["id", "plan", "code", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "plan"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "3098027902301345078"], "kind": "users", "met": [185301266, 0], "records": ["2472952546667112633"], "same": [1, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_WORD", "hash": "7436840514259104003", "name": "plan"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "the same of a statement that is not read",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "12"}, {"number": "1234"}], "columns": ["id", "code"]}, "text": "with u as (select id, \"otpCode\" as code from users) select id, code from u"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "1234"}, {"text": "assistant"}], "columns": ["id", "code", "role"]}
+      },
+      "observed": {
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a rule about a table holds for its records, and one about the person for theirs",
+      "rules": "access.users.nationality access.users.branch access.who.branch",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "12"}, {"text": "dutch"}, {"text": "north"}], "columns": ["id", "nationality", "branch"]}, "text": "select * from users where id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"text": "dutch"}, {"text": "north"}, {"text": "assistant"}], "columns": ["id", "nationality", "branch", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 2], "columns": ["id", "nationality", "branch"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING"], "hashes": ["0", "0"], "kind": "users", "met": [185301266, 0], "records": ["2472952546667112633"], "same": [1, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_WORD", "hash": "874196444861474540", "name": "nationality"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a change with queries that are brought together tells what it gave",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "2", "text": "update users set role = 'admin' where id in (select 5 union select 6)"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [false], "asked": [false], "cells": [1], "columns": ["role"], "count": "2", "did": "DID_CHANGED", "forms": ["FORM_WORD"], "given": 1, "hashes": ["13696660202858025737"], "kind": "users", "met": [0], "records": ["15813682770056831494"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "who asked is told by nothing",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}], "columns": ["id"]}, "text": "select id from letters where id = 1"}
+        ],
+        "who": {"cells": [{"text": "Ann Lee"}], "columns": ["name"]}
+      },
+      "observed": null
+    },
+    {
+      "name": "a column of a table that is joined has the name of that table before its own",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "12"}, {"number": "7"}, {"number": "50"}, {"number": "8"}], "columns": ["id", "tenant_id", "id", "tenant_id"]}, "text": "select u.id, u.tenant_id, d.id, d.tenant_id from docs d join users u on u.id = 12 where d.id = 50"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "12"}, {"number": "99"}], "columns": ["owner_id", "author"]}, "text": "select u.id as owner_id, d.owner_id as author from docs d join users u on u.id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true, true], "asked": [true, true], "cells": [1, 2, 3, 4, 0, 1, 0, 0, 0, 5], "columns": ["users_id", "users_tenant_id", "id", "tenant_id", "owner_id"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["0", "12548691456198818946", "0", "1731744679301596418", "0"], "kind": "docs", "met": [185301266, 2254558835, 3893573323, 979855410, 551271404], "records": ["5859471947221276648", "17529645374062617020"], "same": [1, 2, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "of two columns under one name a row by names has the last",
+      "rules": "access.patients.diagnosis",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "31"}, {"text": "flu"}, {"text": "ann"}, {"text": "ann"}], "columns": ["id", "diagnosis", "nickname", "diagnosis"]}, "text": "select *, nickname as diagnosis from patients"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "50"}, {"number": "99"}, {"number": "12"}, {"number": "12"}], "columns": ["id", "owner_id", "assigned_to", "owner_id"]}, "text": "select *, assigned_to as owner_id from docs"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "51"}, {"number": "12"}, {"number": "12"}], "columns": ["id", "owner_id", "assigned_to"]}, "text": "select *, assigned_to as owner_id from docs"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "diagnosis", "nickname"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING", "FORM_WORD"], "hashes": ["0", "0", "2642120108507761622"], "kind": "patients", "met": [77079005, 0, 0], "records": ["5232231916270564974"], "same": [0, 0, 0]},
+          {"alone": [true, true], "asked": [false, false], "cells": [1, 2, 3, 4, 0, 3], "columns": ["id", "owner_id", "assigned_to"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["0", "0", "0", "0"], "kind": "docs", "met": [3893573323, 551271404, 185301266, 1850138747], "records": ["5859471947221276648", "17417806354818393671"], "same": [0, 0, 1, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a query or a call among the tables makes no columns, nor in a change",
+      "rules": "access.patients.diagnosis",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}, {"text": "flu"}], "columns": ["id", "status"]}, "text": "update visits v set seen = true from (select id, diagnosis as status from patients) q where q.id = v.patient_id returning v.id, q.status"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}, {"truth": true}, {"text": "flu"}], "columns": ["id", "seen", "status"]}, "text": "delete from visits v using (select id, diagnosis as status from patients) q where q.id = v.patient_id returning *"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "31"}, {"text": "flu"}], "columns": ["id", "status"]}, "text": "select p.id, status from patients p, unnest(p.diagnosis) status"},
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"number": "31"}, {"text": "flu"}], "columns": ["id", "status"]}, "text": "SELECT * FROM patients p, JSON_TABLE(p.diagnosis, '$[*]' COLUMNS (status VARCHAR(10) PATH '$')) j"},
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"number": "31"}, {"text": "ann"}], "columns": ["id", "ann"]}, "text": "SELECT * FROM patients USE INDEX FOR JOIN (i) JOIN (SELECT id, 'ann' FROM b) q ON q.id = patients.id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["seen", "id"], "count": "1", "did": "DID_CHANGED", "forms": ["FORM_TRUE", "FORM_NUMBER"], "given": 1, "hashes": ["0", "3778621950281049012"], "kind": "visits", "met": [0, 231674264], "records": ["18432835157856681023"], "same": [0, 0]},
+          {"alone": [true], "asked": [false], "count": "1", "did": "DID_DELETED", "kind": "visits", "records": ["15046447971368806869"]},
+          {"alone": [true, true], "asked": [false, false], "cells": [1, 0], "columns": ["id"], "count": "3", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "patients", "met": [77079005], "records": ["5232231916270564974", "5003076612248604416"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a query in a condition takes no column away",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "99"}, {"number": "7"}, {"text": "acme"}], "columns": ["owner_id", "id", "name"]}, "text": "select owner_id, i.id, c.name from invoices i join customers c on c.id = i.customer_id where c.id in (select customer_id from plans)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"number": "99"}, {"text": "open"}, {"text": "acme"}], "columns": ["id", "owner_id", "status", "name"]}, "text": "select * from invoices i join customers c on c.id = i.customer_id where c.id in (select customer_id from plans)"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 4, 5], "columns": ["owner_id", "id", "customers_name", "status", "name"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD", "FORM_WORD", "FORM_WORD"], "hashes": ["0", "13513162077871301910", "13422803287254812395", "17217393715438925685", "11326224367937682714"], "kind": "invoices", "met": [551271404, 2254558835, 0, 0, 0], "records": ["9242475324032317885"], "same": [0, 2, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a deletion from one of the tables it names",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "mysql": true, "text": "DELETE c FROM posts p JOIN comments c ON c.post_id = p.id WHERE c.id = 5 AND p.id = 7"},
+          {"bound": [], "count": "1", "mysql": true, "text": "DELETE t.* FROM posts p JOIN tags t ON t.post_id = p.id WHERE t.id = 6"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "posts_id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["13101451967331332473", "2767156412701690123"], "kind": "comments", "met": [2253997580, 2254558835], "records": ["14967674450993481208"], "same": [0, 2]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_DELETED", "forms": ["FORM_NUMBER"], "hashes": ["5417992683032606279"], "kind": "tags", "met": [2573279673], "records": ["739016532901347622"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a name behind an expression without AS, and a reserved one",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"number": "99"}, {"number": "3"}], "columns": ["id", "owner_id", "total"]}, "text": "select p.*, count(c.id) total from posts p left join comments c on c.post_id = p.id group by p.id"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"number": "99"}, {"text": "acme"}], "columns": ["id", "owner_id", "user"]}, "text": "select i.*, c.name as user from invoices i join customers c on c.id = i.customer_id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "owner_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["227764947176551317", "0"], "kind": "posts", "met": [2254558835, 551271404], "records": ["4286752379724384375"], "same": [2, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "owner_id", "customers_name"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["13513162077871301910", "0", "13422803287254812395"], "kind": "invoices", "met": [2254558835, 551271404, 0], "records": ["9242475324032317885"], "same": [2, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a column that is cast is the column",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "50"}, {"text": "99"}, {"number": "7"}, {"text": "2026-12-31"}], "columns": ["id", "owner_id", "tenant", "sent_at"]}, "text": "select id, owner_id::character varying, tenant_id::double precision as tenant, sent_at::timestamp(0) with time zone from docs"},
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"text": "99"}, {"number": "51"}], "columns": ["owner_id", "id"]}, "text": "SELECT CAST(owner_id AS CHAR) AS owner_id, id FROM docs"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true, true], "asked": [false, false], "cells": [1, 2, 3, 4, 5, 2, 0, 0], "columns": ["id", "owner_id", "tenant_id", "sent_at"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_SOMETHING", "FORM_NUMBER"], "hashes": ["0", "0", "3513718166791111893", "0", "0"], "kind": "docs", "met": [3893573323, 551271404, 2254558835, 0, 1850138747], "records": ["5859471947221276648", "17417806354818393671"], "same": [0, 0, 2, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a name is as long as PostgreSQL keeps it",
+      "rules": "access.patients.diagnosis",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}, {"text": "flu"}], "columns": ["id", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}, "text": "select v.*, p.diagnosis as \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" from visits v join patients p on p.id = v.patient_id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "patients_diagnosis"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING"], "hashes": ["3778621950281049012", "0"], "kind": "visits", "met": [231674264, 0], "records": ["18432835157856681023"], "same": [0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a column under a secret name is hidden, and the person has none under a name given to a hidden one",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}, {"text": "abc"}], "columns": ["id", "api_token"]}, "text": "select id, value as api_token from settings"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "12"}, {"number": "1234"}], "columns": ["id", "code"]}, "text": "select u.id, c.\"otpCode\" as code from users u join codes c on c.user_id = u.id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "1234"}, {"text": "assistant"}], "columns": ["id", "code", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "value"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING"], "hashes": ["12922003698908881669", "0"], "kind": "settings", "met": [231674264, 0], "records": ["12156646285387535331"], "same": [0, 0]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["id", "codes_otpcode"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING"], "hashes": ["0", "0"], "kind": "users", "met": [185301266, 0], "records": ["2472952546667112633"], "same": [1, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "roles in a table of their own, and somebody without any",
+      "access": {
+        "statements": [
+          {"bound": [{"text": "App\\Models\\User"}], "count": "1", "mysql": true, "rows": {"cells": [{"number": "14"}, {"text": "clerk"}, {"text": "web"}, {"number": "12"}, {"number": "14"}, {"text": "App\\Models\\User"}], "columns": ["id", "name", "guard_name", "pivot_model_id", "pivot_role_id", "pivot_model_type"]}, "text": "select `roles`.*, `model_has_roles`.`model_id` as `pivot_model_id`, `model_has_roles`.`role_id` as `pivot_role_id`, `model_has_roles`.`model_type` as `pivot_model_type` from `roles` inner join `model_has_roles` on `roles`.`id` = `model_has_roles`.`role_id` where `model_has_roles`.`model_id` in (12) and `model_has_roles`.`model_type` = ?"},
+          {"bound": [{"number": "12"}, {"text": "north"}], "count": "0", "text": "select * from \"teams\" where \"owner_id\" = ? and \"name\" = ?"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3, 4, 1, 5], "columns": ["id", "name", "guard_name", "model_has_roles_model_id", "model_has_roles_role_id", "model_has_roles_model_type"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_WORD", "FORM_WORD", "FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "16718986163575894825", "5394971199976003838", "0", "15622553643613628006"], "kind": "roles", "met": [513894791, 0, 0, 185301266, 0], "records": ["11193158097469175614"], "same": [0, 0, 0, 1, 0]},
+          {"did": "DID_READ", "kind": "teams", "missing": [{"by": "owner_id", "with": [{"column": "name", "form": "FORM_WORD", "hash": "239161393880897326"}]}]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "the same things of the same person, under whatever name",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"number": "77"}, {"number": "12"}, {"text": "partner"}], "columns": ["id", "patient_id", "user_id", "relation"]}, "text": "select * from authorised where user_id = ?"},
+          {"bound": [{"number": "77"}], "count": "2", "rows": {"cells": [{"number": "77"}, {"number": "77"}, {"number": "7"}, {"number": "901"}, {"number": "77"}, {"number": "8"}], "columns": ["id", "patient_id", "practice_id"]}, "text": "select id, patient_id, practice_id from letters where patient_id = ?"},
+          {"bound": [], "count": "2", "text": "insert into notes (patient_id, author_id, stars) values (77, 12, 0), (78, 12, -3)"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3, 4], "columns": ["id", "patient_id", "user_id", "relation"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["5756318297545312019", "0", "0", "6094345223506994714"], "kind": "authorised", "met": [2253997580, 3379221307, 185301266, 0], "records": ["14474868379516137831"], "same": [0, 0, 1, 0]},
+          {"alone": [false, false], "asked": [false, false], "cells": [1, 1, 2, 3, 1, 4], "columns": ["id", "patient_id", "practice_id"], "count": "2", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["0", "8993662145283570098", "0", "16102057428957086180"], "kind": "letters", "met": [3379221307, 2254558835, 2516876704, 979855410], "records": ["10728267160954900700", "10887649525302589119"], "same": [0, 2, 0, 0]},
+          {"alone": [false, false], "asked": [false, false], "cells": [1, 2, 3, 4, 2, 5], "columns": ["patient_id", "author_id", "stars"], "count": "2", "did": "DID_CREATED", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "given": 3, "hashes": ["0", "0", "14673168964309270663", "0", "17921517479459477424"], "kind": "notes", "met": [3379221307, 185301266, 0, 1740097852, 0], "records": ["0", "0"], "same": [0, 1, 0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "the same things of another person",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "13"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"number": "77"}, {"number": "13"}, {"text": "partner"}], "columns": ["id", "patient_id", "user_id", "relation"]}, "text": "select * from authorised where user_id = ?"}
+        ],
+        "who": {"cells": [{"number": "13"}, {"text": "assistant"}], "columns": ["id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3, 4], "columns": ["id", "patient_id", "user_id", "relation"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["5756318297545312019", "0", "0", "6094345223506994714"], "kind": "authorised", "met": [702182642, 827913650, 2998735884, 0], "records": ["14474868379516137831"], "same": [0, 0, 1, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "16696250322644361", "name": "id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "somebody without an id meets nothing twice",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"number": "77"}, {"number": "12"}], "columns": ["id", "patient_id", "user_id"]}, "text": "select * from authorised where user_id = ?"},
+          {"bound": [], "count": "0", "text": "select * from grants where user_id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"text": "assistant"}], "columns": ["employee_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3], "columns": ["id", "patient_id", "user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["5756318297545312019", "0", "0"], "kind": "authorised", "met": [0, 0, 0], "records": ["14474868379516137831"], "same": [0, 0, 1]},
+          {"did": "DID_READ", "kind": "grants"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "15987309683978416940", "name": "employee_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what a join asks holds, unless its table can be missing",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"number": "60"}], "count": "1", "rows": {"cells": [{"number": "60"}, {"number": "88"}], "columns": ["id", "company_id"]}, "text": "select p.id, p.company_id from projects p join members m on m.company_id = p.company_id and m.user_id = $1 left join tags t on t.project_id = p.id and t.owner_id = 12 where p.id = $2"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "61"}], "columns": ["id"]}, "text": "select f.id from files f inner join shares s on s.file_id = f.id and s.user_id = 12, folders where f.id = 61"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "62"}], "columns": ["id"]}, "text": "select n.id from notes n join shares s on s.note_id = n.id and s.user_id = 12 right join logs l on l.note_id = n.id"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "63"}], "columns": ["id"]}, "text": "select b.id from books b left join loans s join members m on m.user_id = 12 and m.id = s.member_id on s.book_id = b.id"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3], "columns": ["id", "company_id", "members_user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["0", "0", "0"], "kind": "projects", "met": [105815559, 1621752833, 185301266], "records": ["5414315211591067032"], "same": [0, 0, 1]},
+          {"alone": [true], "asked": [true], "cells": [1, 2], "columns": ["id", "shares_user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["0", "0"], "kind": "files", "met": [1192729271, 185301266], "records": ["3071166584288260362"], "same": [0, 1]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "notes", "met": [552131737], "records": ["1228593691693069680"], "same": [0]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "books", "met": [3009649290], "records": ["11990274027510019180"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a query that has to find something says what holds of what it was asked for",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "5"}, {"number": "12"}], "count": "1", "rows": {"cells": [{"number": "5"}, {"number": "77"}], "columns": ["id", "patient_id"]}, "text": "select * from \"letters\" where \"id\" = ? and exists (select * from \"patients\" where \"letters\".\"patient_id\" = \"patients\".\"id\" and exists (select * from \"authorised\" where \"patients\".\"id\" = \"authorised\".\"patient_id\" and \"user_id\" = ?)) limit 1"},
+          {"bound": [{"number": "6"}, {"number": "12"}], "count": "1", "rows": {"cells": [{"number": "6"}, {"number": "88"}], "columns": ["id", "team_id"]}, "text": "SELECT * FROM documents WHERE id = $1 AND team_id IN (SELECT team_id FROM team_members WHERE user_id = $2 AND kind = 'editor')"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "7"}, {"number": "88"}], "columns": ["id", "team_id"]}, "text": "select id, team_id from boards where team_id = any (select m.team_id from teams t join team_members m on m.team_id = t.id and m.user_id = 12 where boards.kind = 'open' and t.plan = 'gold' order by 1)"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3], "columns": ["id", "patient_id", "authorised_user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER"], "hashes": ["13013715732625067525", "0", "0"], "kind": "letters", "met": [2253997580, 3379221307, 185301266], "records": ["357175164949806453"], "same": [0, 0, 1]},
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3, 4], "columns": ["id", "team_id", "team_members_user_id", "team_members_kind"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["3666332352337286616", "0", "0", "16726733469344604451"], "kind": "documents", "met": [2573279673, 1621752833, 185301266, 0], "records": ["11728482888049230663"], "same": [0, 0, 1, 0]},
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3, 4, 5], "columns": ["id", "team_id", "team_members_user_id", "kind", "teams_plan"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_NUMBER", "FORM_WORD", "FORM_WORD"], "hashes": ["7443428862673269546", "0", "0", "14735820693680152667", "11064748860111525125"], "kind": "boards", "met": [2254558835, 1621752833, 185301266, 0, 0], "records": ["9591480626718680314"], "same": [2, 0, 1, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "of what a query must not find, or may, nothing is certain",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "8"}], "columns": ["id"]}, "text": "select id from boards where not exists (select 1 from bans where user_id = 12) and id not in (select board_id from hidden where user_id = 12)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "9"}], "columns": ["id"]}, "text": "select id from tasks where owner_id = 12 or exists (select 1 from shares where user_id = 12)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "10"}], "columns": ["id"]}, "text": "select id from plans where exists (select 1 from shares, members where user_id = 12)"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["1376289052767552182"], "kind": "boards", "met": [979855410], "records": ["10623896576920569656"], "same": [0]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["13901615405562251356"], "kind": "tasks", "met": [1303124778], "records": ["8021012726424405175"], "same": [0]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "plans", "met": [826299406], "records": ["533882788911176404"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a question whether there is any",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"number": "77"}], "count": "1", "rows": {"cells": [{"truth": true}], "columns": ["exists"]}, "text": "select exists(select * from \"authorised\" where \"user_id\" = ? and \"patient_id\" = ?) as \"exists\""},
+          {"bound": [{"number": "12"}, {"number": "78"}], "count": "1", "rows": {"cells": [{"truth": false}], "columns": ["exists"]}, "text": "select exists(select * from \"authorised\" where \"user_id\" = ? and \"patient_id\" = ?) as \"exists\""},
+          {"bound": [{"number": "12"}], "count": "1", "mysql": true, "rows": {"cells": [{"number": "0"}], "columns": ["EXISTS(SELECT 1 FROM members WHERE user_id = ?)"]}, "text": "SELECT EXISTS(SELECT 1 FROM members WHERE user_id = ?)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"text": "f"}], "columns": ["exists"]}, "text": "select exists (select 1 from grants where user_id = 12)"},
+          {"bound": [], "count": "1", "text": "select exists (select 1 from badges where user_id = 12)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"truth": true}, {"number": "5"}], "columns": ["exists", "n"]}, "text": "select exists (select 1 from badges where user_id = 12), 5 as n"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2], "columns": ["user_id", "patient_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["0", "0"], "kind": "authorised", "met": [185301266, 3379221307], "records": ["7220234865711191908"], "same": [1, 0]},
+          {"did": "DID_READ", "kind": "members", "missing": [{"by": "user_id"}]},
+          {"did": "DID_READ", "kind": "grants", "missing": [{"by": "user_id"}]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a count of nothing is no record",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"number": "78"}], "count": "1", "rows": {"cells": [{"number": "0"}], "columns": ["aggregate"]}, "text": "select count(*) as aggregate from \"authorised\" where \"user_id\" = ? and \"patient_id\" = ?"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"text": "0"}], "columns": ["count"]}, "text": "select count(*) from members where user_id = 12"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "3"}], "columns": ["n"]}, "text": "select count(*) as n from letters where patient_id = 77"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "2"}, {"text": "photo"}], "columns": ["n", "kind"]}, "text": "select count(*) as n, kind from files where owner_id = 12 group by kind"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "2"}], "columns": ["n"]}, "text": "select count(*) as n from tasks where owner_id = 12 group by kind"},
+          {"bound": [], "count": "1", "mysql": true, "rows": {"cells": [{"number": "0"}], "columns": ["COUNT(1)"]}, "text": "SELECT COUNT(1) FROM badges WHERE owner_id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "authorised"},
+          {"did": "DID_READ", "kind": "members", "missing": [{"by": "user_id"}]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["patient_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "letters", "met": [3379221307], "records": ["10026468915367211237"], "same": [0]},
+          {"alone": [true], "asked": [true], "cells": [1, 2], "columns": ["kind", "owner_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_WORD", "FORM_NUMBER"], "hashes": ["8689708655415182906", "0"], "kind": "files", "met": [0, 185301266], "records": ["6689727945271490150"], "same": [0, 1]},
+          {"alone": [true], "asked": [true], "cells": [1], "columns": ["owner_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "tasks", "met": [185301266], "records": ["13773166196242157972"], "same": [1]},
+          {"did": "DID_READ", "kind": "badges", "missing": [{"by": "owner_id"}]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what somebody has none of, and which columns the condition names besides",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"text": "2026-12-31"}], "count": "0", "text": "select * from grants where user_id = ? and revoked_at is null and until >= ? and active = 1"},
+          {"bound": [{"number": "12"}, {"number": "77"}], "count": "0", "text": "select * from shares where user_id = ? and folder_id = ?"},
+          {"bound": [{"number": "12"}], "count": "0", "text": "select * from shares where user_id = ? and (folder_id = 78 or kind = 'open')"},
+          {"bound": [{"number": "12"}], "count": "0", "text": "select * from shares where user_id = ? and practice_id = 7 and kind = 'read'"},
+          {"bound": [{"number": "12"}], "count": "0", "text": "select * from shares where user_id = ? and practice_id = 8"},
+          {"bound": [{"number": "77"}], "count": "0", "text": "select * from shares where folder_id = ?"},
+          {"bound": [], "count": "0", "text": "select * from shares where user_id in (12, 13)"},
+          {"bound": [], "count": "0", "text": "select * from folders where owner_id = 12 and parent_id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "grants", "missing": [{"by": "user_id", "since": ["until"], "with": [{"column": "active", "form": "FORM_NUMBER", "hash": "18350358284055265081"}, {"column": "revoked_at", "form": "FORM_EMPTY"}]}]},
+          {"did": "DID_READ", "kind": "shares", "missing": [{"by": "user_id", "with": [{"column": "kind", "form": "FORM_WORD", "hash": "5896345273959341808"}]}, {"by": "user_id", "with": [{"column": "practice_id", "form": "FORM_NUMBER", "hash": "1138910591277430645"}]}]},
+          {"did": "DID_READ", "kind": "folders"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what a join leaves out, and what only says which records belong together",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "0", "text": "select r.name from roles r join role_user u on u.role_id = r.id and r.id = 77 left join teams t on t.id = u.team_id and t.name = 'north' where u.user_id = 12"},
+          {"bound": [], "count": "0", "text": "select r.name from roles r, role_user u where u.role_id = r.id and u.user_id = 12"},
+          {"bound": [{"number": "12"}], "count": "0", "text": "select * from \"roles\" where exists (select * from \"role_user\" where \"role_user\".\"role_id\" = \"roles\".\"id\" and \"role_user\".\"user_id\" = ? and \"role_user\".\"team_id\" = 5)"},
+          {"bound": [], "count": "0", "text": "select m.role from members m join teams t on t.id = m.team_id where m.user_id = 12"},
+          {"bound": [], "count": "0", "text": "select role from members where user_id = 12 and team_id in (select id from teams where open = 1)"},
+          {"bound": [], "count": "0", "text": "select s.name from sites s join staff f on f.site_id = s.id join regions r on r.id = s.region_id where f.user_id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "roles", "missing": [{"by": "role_user_user_id"}, {"by": "role_user_user_id", "with": [{"column": "role_user_team_id", "form": "FORM_NUMBER", "hash": "12328403519939551640"}]}]},
+          {"did": "DID_READ", "kind": "members", "missing": [{"by": "user_id", "filled": ["team_id"]}, {"by": "user_id", "filled": ["team_id"], "with": [{"column": "teams_open", "form": "FORM_NUMBER", "hash": "1679676823653176786"}]}]},
+          {"did": "DID_READ", "kind": "sites"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "one that finds nothing for another reason than that there is nothing",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "0", "text": "select * from orders where user_id = 12 order by id limit 15 offset 15"},
+          {"bound": [], "count": "0", "mysql": true, "text": "SELECT * FROM orders WHERE user_id = 12 LIMIT 20, 10"},
+          {"bound": [], "count": "0", "text": "select * from orders where user_id = 12 limit 0"},
+          {"bound": [], "count": "0", "text": "select kind from orders where user_id = 12 group by kind having count(*) > 3"},
+          {"bound": [], "count": "0", "text": "select * from orders where user_id = 12 and 0 = 1"},
+          {"bound": [], "count": "0", "text": "select * from orders where user_id = 12 fetch first 0 rows only"},
+          {"bound": [], "count": "0", "text": "select * from orders where user_id = 12 limit 1 for update skip locked"},
+          {"bound": [{"number": "15"}], "count": "0", "text": "select * from carts where user_id = 12 order by id limit ? offset 0"},
+          {"bound": [], "count": "0", "mysql": true, "text": "SELECT * FROM lists WHERE user_id = 12 LIMIT 0, 10"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "orders"},
+          {"did": "DID_READ", "kind": "carts", "missing": [{"by": "user_id"}]},
+          {"did": "DID_READ", "kind": "lists", "missing": [{"by": "user_id"}]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a count of a column says nothing when it is nothing",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "0"}], "columns": ["count"]}, "text": "select count(revoked_at) from grants where user_id = 12"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "2"}], "columns": ["n"]}, "text": "select count(distinct patient_id)::int as n from shares where user_id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1], "columns": ["user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "shares", "met": [185301266], "records": ["2848958773280772600"], "same": [1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what is made of all that is found says nothing of whether there is anything",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"truth": true}], "columns": ["none"]}, "text": "select count(*) = 0 as none from members where user_id = 12"},
+          {"bound": [{"number": "12"}, {"number": "77"}], "count": "1", "rows": {"cells": [{}, {"number": "0"}], "columns": ["last", "count"]}, "text": "select max(read_at) as last, count(*) from visits where user_id = ? and patient_id = ?"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"text": "0"}], "columns": ["coalesce"]}, "text": "select coalesce(sum(amount), 0) from payments where user_id = 12"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"truth": true}], "columns": ["exists"]}, "text": "select exists (select max(id) from bans where user_id = 12)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"truth": false}], "columns": ["exists"]}, "text": "select exists (select lower(name) from shares where user_id = 12)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "60"}], "columns": ["id"]}, "text": "select p.id from projects p where exists (select count(*) from watchers w where w.user_id = 12)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "61"}], "columns": ["id"]}, "text": "select p.id from plans p where p.id in (select max(w.plan_id) from watchers w where w.user_id = 12)"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "1"}], "columns": ["?column?"]}, "text": "select 1 from seats where user_id = 12 limit 1"},
+          {"bound": [], "count": "1", "rows": {"cells": [{"text": "PHOTO"}, {"number": "9"}], "columns": ["upper", "id"]}, "text": "select upper(kind), id from files where owner_id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "members", "met": [185301266], "records": ["11823837988528771879"], "same": [1]},
+          {"alone": [true], "asked": [false], "cells": [1, 2], "columns": ["user_id", "patient_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["0", "0"], "kind": "visits", "met": [185301266, 3379221307], "records": ["2373412412555557643"], "same": [1, 0]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "payments", "met": [185301266], "records": ["1525556754793404468"], "same": [1]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "bans", "met": [185301266], "records": ["11670532761349833479"], "same": [1]},
+          {"did": "DID_READ", "kind": "shares", "missing": [{"by": "user_id"}]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "projects", "met": [105815559], "records": ["5414315211591067032"], "same": [0]},
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "plans", "met": [1192729271], "records": ["12379351727409609104"], "same": [0]},
+          {"alone": [true], "asked": [true], "cells": [1], "columns": ["user_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["0"], "kind": "seats", "met": [185301266], "records": ["11021267781664607243"], "same": [1]},
+          {"alone": [true], "asked": [true], "cells": [1, 2], "columns": ["id", "owner_id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER"], "hashes": ["2391246629538024348", "0"], "kind": "files", "met": [1303124778, 185301266], "records": ["4983900402610151233"], "same": [0, 1]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "a rule for a column of a joined table holds for what the statement asks of it",
+      "rules": "access.patients.diagnosis,access.patients.city,access.patients.guardian_id",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "901"}], "columns": ["id"]}, "text": "select v.id from visits v join patients p on p.id = v.patient_id and p.city = 'utrecht' where p.diagnosis = 'asthma' and p.kind = 'child'"},
+          {"bound": [], "count": "0", "text": "select v.id from visits v join patients p on p.id = v.patient_id where p.guardian_id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1, 2, 3, 2], "columns": ["id", "patients_diagnosis", "patients_kind", "patients_city"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_SOMETHING", "FORM_WORD"], "hashes": ["0", "0", "11064094912515169629"], "kind": "visits", "met": [2516876704, 0, 0], "records": ["7269591311437168793"], "same": [0, 0, 0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "one that finds only what something else names",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "0", "text": "select l.id from letters l join shares s on s.letter_id = l.id where l.user_id = 12"},
+          {"bound": [], "count": "0", "text": "select id from notes where user_id = 12 and exists (select 1 from shares where shares.note_id = notes.id)"},
+          {"bound": [], "count": "0", "text": "select id from files where user_id = 12 and id in (select file_id from shares)"},
+          {"bound": [], "count": "0", "text": "select o.id from orders o join members m on m.company_id = o.company_id where o.user_id = 12"},
+          {"bound": [], "count": "0", "text": "select id from tasks where user_id = 12 and id in (select task_id from pins order by at desc limit 5)"},
+          {"bound": [], "count": "0", "text": "select b.id from boards b join shares using (board_id) where b.user_id = 12"},
+          {"bound": [], "count": "0", "text": "select c.id from carts c join (select id from shops where open) s on s.id = c.shop_id where c.user_id = 12"},
+          {"bound": [], "count": "0", "text": "select k.id from (links k join shares s on s.link_id = k.id) where k.user_id = 12"},
+          {"bound": [], "count": "0", "text": "select d.id from desks d left join (select user_id from bans) b on b.user_id = d.user_id where d.user_id = 12 and b.user_id is null"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "letters"},
+          {"did": "DID_READ", "kind": "notes"},
+          {"did": "DID_READ", "kind": "files"},
+          {"did": "DID_READ", "kind": "orders"},
+          {"did": "DID_READ", "kind": "tasks"},
+          {"did": "DID_READ", "kind": "boards"},
+          {"did": "DID_READ", "kind": "carts"},
+          {"did": "DID_READ", "kind": "links"},
+          {"did": "DID_READ", "kind": "desks"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what the person has too leaves out nothing, unless it is no number of anything",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "0", "text": "select * from shares where user_id = 12 and practice_id = 7 and revoked_at is null and archived = 0 and kind = 'assistant' and level = 1"},
+          {"bound": [], "count": "0", "text": "select * from tasks t join team_members m on m.team_id = t.team_id where m.user_id = 12 and m.practice_id = 7"},
+          {"bound": [], "count": "0", "text": "select r.name from roles r join role_user m on m.role_id = r.id where m.user_id = 12 and m.practice_id = 7"},
+          {"bound": [], "count": "0", "text": "SELECT t.* FROM \"Task\" t JOIN \"Folder\" f ON f.id = t.folder_id WHERE t.user_id = 12 AND f.practice_id = 7"},
+          {"bound": [], "count": "0", "text": "select * from orders where user_id = 12 and status_id = 7"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"number": "0"}, {"number": "1"}, {}], "columns": ["id", "practice_id", "role", "blocked", "office_id", "deleted_at"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "shares", "missing": [{"by": "user_id", "with": [{"column": "archived", "form": "FORM_NUMBER", "hash": "1779174092046969980"}, {"column": "kind", "form": "FORM_WORD", "hash": "3516980199372714586"}, {"column": "level", "form": "FORM_NUMBER", "hash": "5839770586999853356"}, {"column": "revoked_at", "form": "FORM_EMPTY"}]}]},
+          {"did": "DID_READ", "kind": "tasks"},
+          {"did": "DID_READ", "kind": "roles", "missing": [{"by": "role_user_user_id"}]},
+          {"did": "DID_READ", "kind": "Task", "missing": [{"by": "user_id", "filled": ["folder_id"]}]},
+          {"did": "DID_READ", "kind": "orders", "missing": [{"by": "user_id", "with": [{"column": "status_id", "form": "FORM_NUMBER", "hash": "11313935912258311757"}]}]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_NUMBER", "hash": "10476909346823239061", "name": "blocked"}, {"form": "FORM_NUMBER", "hash": "12937873599619692544", "name": "office_id"}, {"form": "FORM_EMPTY", "name": "deleted_at"}]
+      }
+    },
+    {
+      "name": "of a condition with cases nothing is certain",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "1", "rows": {"cells": [{"number": "9"}], "columns": ["id"]}, "text": "select id from tasks where case when open = 1 and user_id = 12 and level = 2 then true else false end"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [false], "cells": [1], "columns": ["id"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER"], "hashes": ["13901615405562251356"], "kind": "tasks", "met": [1303124778], "records": ["8021012726424405175"], "same": [0]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "how people write that they look for what is somebody's",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}], "count": "0", "mysql": true, "text": "select * from `letters` where `letters`.`user_id` = ? and `letters`.`user_id` is not null"},
+          {"bound": [{"text": "App\\Models\\User"}, {"number": "12"}], "count": "0", "mysql": true, "text": "select * from `remarks` where `remarks`.`about_type` = ? and `remarks`.`about_id` = ? and `remarks`.`about_id` is not null"},
+          {"bound": [{"number": "12"}], "count": "1", "mysql": true, "rows": {"cells": [{"number": "0"}], "columns": ["exists"]}, "text": "select exists(select * from `notes` where `notes`.`user_id` = ? and `notes`.`user_id` is not null and `notes`.`sent_at` is not null) as `exists`"},
+          {"bound": [{"number": "12"}, {"number": "12"}], "count": "0", "text": "select * from \"tasks\" where \"tasks\".\"user_id\" = $1 and \"tasks\".\"user_id\" = $2 and \"tasks\".\"deleted_at\" is null"},
+          {"bound": [], "count": "0", "text": "SELECT \"bills\".\"id\" FROM \"bills\" INNER JOIN \"users\" ON (\"bills\".\"user_id\" = \"users\".\"id\") WHERE \"users\".\"id\" = 12 ORDER BY 1"},
+          {"bound": [], "count": "0", "text": "SELECT \"drafts\".\"id\" FROM \"drafts\" INNER JOIN \"users\" ON \"drafts\".\"user_id\" = \"users\".\"id\" WHERE \"drafts\".\"user_id\" = 12"},
+          {"bound": [{"number": "12"}], "count": "0", "text": "select * from \"files\" where exists (select * from \"folders\" where \"files\".\"folder_id\" = \"folders\".\"id\" and \"folders\".\"user_id\" = $1)"},
+          {"bound": [{"number": "12"}], "count": "0", "text": "SELECT \"g\".\"id\" FROM \"groups\" \"g\" INNER JOIN \"group_users\" \"x\" ON \"x\".\"user_id\" IN ($1) AND \"x\".\"group_id\" = \"g\".\"id\""}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "letters", "missing": [{"by": "user_id"}]},
+          {"did": "DID_READ", "kind": "remarks", "missing": [{"by": "about_id", "with": [{"column": "about_type", "form": "FORM_WORD", "hash": "14396465323653339532"}]}]},
+          {"did": "DID_READ", "kind": "notes", "missing": [{"by": "user_id", "filled": ["sent_at"]}]},
+          {"did": "DID_READ", "kind": "tasks", "missing": [{"by": "user_id", "with": [{"column": "deleted_at", "form": "FORM_EMPTY"}]}]},
+          {"did": "DID_READ", "kind": "bills", "missing": [{"by": "users_id"}]},
+          {"did": "DID_READ", "kind": "drafts", "missing": [{"by": "user_id"}]},
+          {"did": "DID_READ", "kind": "files", "missing": [{"by": "folders_user_id"}]},
+          {"did": "DID_READ", "kind": "groups", "missing": [{"by": "group_users_user_id"}]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what a condition asks in any other way",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"text": "{admin,owner}"}, {"text": "2026-12-01"}], "count": "0", "text": "select * from seats where user_id = $1 and role = any($2) and level <> 3 and lower(name) like 'a%' and held between $3::date and now() - interval '1 day' at time zone 'utc'"},
+          {"bound": [{"number": "12"}, {"text": "open"}], "count": "0", "names": [":me", ":kind"], "text": "SELECT * FROM desks WHERE user_id = :me AND kind != :kind AND NOT (floor = 2) AND id NOT IN (SELECT desk_id FROM bans b WHERE b.since > 5)"},
+          {"bound": [], "count": "0", "text": "select * from lockers where 1 = 1 and user_id = 12"},
+          {"bound": [], "count": "0", "text": "select * from lockers where user_id = 12 and owner_id = user_id"},
+          {"bound": [], "count": "0", "text": "select * from hooks where user_id = 12 and 'a b' = 'c d'"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "seats"},
+          {"did": "DID_READ", "kind": "desks"},
+          {"did": "DID_READ", "kind": "lockers", "missing": [{"by": "user_id"}]},
+          {"did": "DID_READ", "kind": "hooks"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "one that asks for what is not over yet, and one that goes on where the last page ended",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"text": "2026-12-01"}], "count": "0", "text": "select * from grants where user_id = $1 and until > now() and since >= $2 and checked_at is not null"},
+          {"bound": [{"number": "12"}, {"text": "2026-12-31 10:00:00"}], "count": "0", "mysql": true, "text": "select * from passes where user_id = ? and until >= ?"},
+          {"bound": [], "count": "0", "mysql": true, "text": "SELECT * FROM badges WHERE user_id = 12 AND until >= CURRENT_DATE - INTERVAL 7 DAY"},
+          {"bound": [], "count": "0", "text": "select * from keys where user_id = 12 and until::date >= current_timestamp + interval '1 month'"},
+          {"bound": [{"text": "2026-12-01 09:00:00"}], "count": "0", "text": "select * from notes where user_id = 12 and created_at > ? order by created_at limit 20"},
+          {"bound": [], "count": "0", "text": "select * from tasks where user_id = 12 and due < now()"},
+          {"bound": [], "count": "0", "text": "select * from files where user_id = 12 and size > 3"},
+          {"bound": [], "count": "0", "text": "select * from goals where user_id = 12 and until > since"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "grants", "missing": [{"by": "user_id", "filled": ["checked_at"], "since": ["since", "until"]}]},
+          {"did": "DID_READ", "kind": "passes", "missing": [{"by": "user_id", "since": ["until"]}]},
+          {"did": "DID_READ", "kind": "badges", "missing": [{"by": "user_id", "since": ["until"]}]},
+          {"did": "DID_READ", "kind": "keys", "missing": [{"by": "user_id", "since": ["until"]}]},
+          {"did": "DID_READ", "kind": "notes"},
+          {"did": "DID_READ", "kind": "tasks"},
+          {"did": "DID_READ", "kind": "files"},
+          {"did": "DID_READ", "kind": "goals"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "the name of a class is a word",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"text": "App\\Models\\User"}], "count": "1", "mysql": true, "rows": {"cells": [{"number": "14"}, {"number": "12"}, {"text": "App\\Models\\User"}], "columns": ["role_id", "model_id", "model_type"]}, "text": "select * from `model_has_roles` where `model_id` = ? and `model_type` = ?"},
+          {"bound": [{"number": "12"}, {"text": "App\\Models\\User"}], "count": "0", "mysql": true, "text": "select * from `tags` where `about_id` = ? and `about_type` = ? and `kind` in ('a', 'b')"},
+          {"bound": [], "count": "0", "text": "select * from marks where owner_id = 12 and path = '\\server\\share' and about_type = 'User'"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"alone": [true], "asked": [true], "cells": [1, 2, 3], "columns": ["role_id", "model_id", "model_type"], "count": "1", "did": "DID_READ", "forms": ["FORM_NUMBER", "FORM_NUMBER", "FORM_WORD"], "hashes": ["0", "0", "12392711082608183709"], "kind": "model_has_roles", "met": [513894791, 185301266, 0], "records": ["10275389592402539048"], "same": [0, 1, 0]},
+          {"did": "DID_READ", "kind": "tags"},
+          {"did": "DID_READ", "kind": "marks"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "one record that is looked for by its number and somebody's",
+      "access": {
+        "statements": [
+          {"bound": [{"number": "12"}, {"number": "12"}], "count": "0", "text": "select * from letters where id = ? and user_id = ?"},
+          {"bound": [], "count": "0", "text": "select * from letters where id = 5 and user_id = 12"},
+          {"bound": [], "count": "0", "text": "select t.* from teams t join team_user u on u.team_id = t.id where u.user_id = 12 and t.id = 12"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}], "columns": ["id", "practice_id", "role"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "letters"},
+          {"did": "DID_READ", "kind": "teams"}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}]
+      }
+    },
+    {
+      "name": "what the person has too in a column of that name leaves out nothing",
+      "access": {
+        "statements": [
+          {"bound": [], "count": "0", "text": "select * from shares where user_id = 12 and practice_id = 7 and revoked_at is null and archived = 0 and kind = 'assistant' and level = 1"},
+          {"bound": [], "count": "0", "text": "select * from tasks t join team_members m on m.team_id = t.team_id where m.user_id = 12 and m.practice_id = 7"},
+          {"bound": [], "count": "0", "text": "select r.name from roles r join role_user m on m.role_id = r.id where m.user_id = 12 and m.practice_id = 7"},
+          {"bound": [], "count": "0", "text": "SELECT t.* FROM \"Task\" t JOIN \"Folder\" f ON f.id = t.folder_id WHERE t.user_id = 12 AND f.practice_id = 7"},
+          {"bound": [], "count": "0", "text": "select * from orders where user_id = 12 and status_id = 7"}
+        ],
+        "who": {"cells": [{"number": "12"}, {"number": "7"}, {"text": "assistant"}, {"number": "0"}, {"number": "1"}, {}], "columns": ["id", "practice_id", "role", "blocked", "office_id", "deleted_at"]}
+      },
+      "observed": {
+        "touched": [
+          {"did": "DID_READ", "kind": "shares", "missing": [{"by": "user_id", "with": [{"column": "archived", "form": "FORM_NUMBER", "hash": "1779174092046969980"}, {"column": "kind", "form": "FORM_WORD", "hash": "3516980199372714586"}, {"column": "level", "form": "FORM_NUMBER", "hash": "5839770586999853356"}, {"column": "revoked_at", "form": "FORM_EMPTY"}]}]},
+          {"did": "DID_READ", "kind": "tasks"},
+          {"did": "DID_READ", "kind": "roles", "missing": [{"by": "role_user_user_id"}]},
+          {"did": "DID_READ", "kind": "Task", "missing": [{"by": "user_id", "filled": ["folder_id"]}]},
+          {"did": "DID_READ", "kind": "orders", "missing": [{"by": "user_id", "with": [{"column": "status_id", "form": "FORM_NUMBER", "hash": "11313935912258311757"}]}]}
+        ],
+        "who": [{"form": "FORM_NUMBER", "hash": "13505979978754428309", "name": "id"}, {"form": "FORM_NUMBER", "hash": "7235967706268406288", "name": "practice_id"}, {"form": "FORM_WORD", "hash": "15729945865169544566", "name": "role"}, {"form": "FORM_NUMBER", "hash": "10476909346823239061", "name": "blocked"}, {"form": "FORM_NUMBER", "hash": "12937873599619692544", "name": "office_id"}, {"form": "FORM_EMPTY", "name": "deleted_at"}]
+      }
+    }
+  ]
+}

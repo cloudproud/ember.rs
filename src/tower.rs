@@ -28,6 +28,11 @@ use crate::http::{Exchange, RequestHead, State, prefetch_len};
 #[derive(Clone, Copy, Debug)]
 pub struct PeerAddr(pub SocketAddr);
 
+/// The matched route template, such as `/orders/{id}`, for non-axum routers. Insert it before the Ember
+/// layer so access is measured against a route, never a concrete request path. axum's `MatchedPath` wins.
+#[derive(Clone, Copy, Debug)]
+pub struct MatchedRoute(pub &'static str);
+
 /// A [`tower_layer::Layer`] that captures requests; see the [module docs](self).
 #[derive(Clone, Debug)]
 pub struct Layer {
@@ -88,10 +93,9 @@ where
         let peer = parts.extensions.get::<PeerAddr>().map(|p| p.0);
         #[cfg(feature = "axum")]
         let peer = peer.or_else(|| parts.extensions.get::<axum::extract::ConnectInfo<SocketAddr>>().map(|c| c.0));
+        let route = parts.extensions.get::<MatchedRoute>().map(|r| r.0);
         #[cfg(feature = "axum")]
-        let route = parts.extensions.get::<axum::extract::MatchedPath>().map(|m| m.as_str().to_owned());
-        #[cfg(not(feature = "axum"))]
-        let route: Option<String> = None;
+        let route = parts.extensions.get::<axum::extract::MatchedPath>().map(|m| m.as_str()).or(route);
         let (x, set_id) = Exchange::new(
             &self.client,
             RequestHead {
@@ -104,7 +108,7 @@ where
                 header_order: true,
                 ja4: None,
                 peer,
-                route: route.as_deref(),
+                route,
                 body: has_body,
             },
         );
@@ -258,7 +262,7 @@ impl<B: Body> Body for ResponseBody<B> {
 
     fn poll_frame(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Result<Frame<B::Data>, B::Error>>> {
         let this = &mut *self;
-        let frame = ready!(this.inner.as_mut().poll_frame(cx));
+        let frame = ready!(crate::http::during_response(this.finish.x.as_ref(), || this.inner.as_mut().poll_frame(cx)));
         let done = match &frame {
             Some(Ok(f)) => {
                 if let Some(d) = f.data_ref() {
